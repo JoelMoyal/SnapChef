@@ -4,8 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:snapchef/src/features/accounts/application/auth_providers.dart';
+import 'package:snapchef/src/features/accounts/application/profile_providers.dart';
 import 'package:snapchef/src/features/accounts/data/auth_repository.dart';
+import 'package:snapchef/src/features/accounts/data/profile_repository.dart';
 import 'package:snapchef/src/features/ingredients/application/ingredient_providers.dart';
+import 'package:snapchef/src/features/ingredients/application/recommendation_providers.dart';
 import 'package:snapchef/src/features/ingredients/data/ingredient_repository.dart';
 import 'package:snapchef/src/features/ingredients/data/photo_picker.dart';
 import 'package:snapchef/src/features/ingredients/presentation/ingredients_screen.dart';
@@ -26,6 +29,12 @@ Future<void> _pumpScreen(WidgetTester tester) async {
         ),
         photoPickerProvider.overrideWithValue(picker),
         ingredientRepositoryProvider.overrideWithValue(repo),
+        recommendationRepositoryProvider.overrideWithValue(
+          FakeRecommendationRepository([
+            testRecipe('Spinach omelette', ['eggs', 'spinach', 'salt']),
+          ]),
+        ),
+        profileRepositoryProvider.overrideWithValue(StubProfileRepository()),
       ],
       child: const MaterialApp(home: Scaffold(body: IngredientsScreen())),
     ),
@@ -109,10 +118,12 @@ void main() {
     expect(find.text('Your ingredients (5)'), findsOneWidget);
 
     await _tap(tester, find.text('Find recipes'));
-    expect(find.text('Recipe suggestions are coming soon'), findsOneWidget);
+    expect(find.text('Cooking with'), findsOneWidget);
     for (final name in ['Garlic', 'Spinach', 'Tomato', 'Duck egg', 'Onion']) {
       expect(find.widgetWithText(Chip, name), findsOneWidget);
     }
+    expect(find.text('Spinach omelette'), findsOneWidget);
+    expect(find.text('Missing: eggs'), findsOneWidget);
   });
 
   testWidgets('a failed analysis can be retried', (tester) async {
