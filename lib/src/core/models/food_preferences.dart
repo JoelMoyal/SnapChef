@@ -33,6 +33,7 @@ class FoodPreferences {
     'Mediterranean',
     'Middle Eastern',
     'American',
+    'German',
   ];
   static const allergenOptions = [
     'Milk',
