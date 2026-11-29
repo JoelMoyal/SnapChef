@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
-/// PLACEHOLDER wordmark. Replace with the real logo from the Figma file
-/// (SnapChef · Mobile UI / UX): export it to `assets/images/logo.png`, list it
-/// under `flutter: assets:` in pubspec.yaml, and render it here with
-/// `Image.asset`.
+/// The SnapChef icon (by Hetal, `assets/images/snapchef_icon.png`) next to
+/// the wordmark. [size] is the wordmark's font size; the icon scales with it.
 class SnapChefLogo extends StatelessWidget {
   const SnapChefLogo({super.key, this.size = 32});
+
+  static const iconAsset = 'assets/images/snapchef_icon.png';
 
   final double size;
 
@@ -21,17 +21,24 @@ class SnapChefLogo extends StatelessWidget {
     return Semantics(
       label: 'SnapChef',
       excludeSemantics: true,
-      child: Text.rich(
-        TextSpan(
-          text: 'Snap',
-          style: style,
-          children: [
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Image.asset(iconAsset, height: size * 1.5, fit: BoxFit.contain),
+          SizedBox(width: size * 0.3),
+          Text.rich(
             TextSpan(
-              text: 'Chef',
-              style: TextStyle(color: colors.primary),
+              text: 'Snap',
+              style: style,
+              children: [
+                TextSpan(
+                  text: 'Chef',
+                  style: TextStyle(color: colors.primary),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
