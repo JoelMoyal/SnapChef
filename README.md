@@ -2,7 +2,11 @@
 
 Snap a photo of the ingredients you have on hand and get recipe suggestions you can actually make. SnapChef is a cross-platform **Flutter** app (iOS + Android).
 
-> **Status:** in development. Accounts and ingredient capture are built; recipe recommendations are next.
+> **Status:** in development. Accounts, preferences, ingredient capture and recipe
+> screens are implemented. Recipe storage, bookmarks, recommendation SQL and
+> account-data deletion have local migrations and backend code; deployment is
+> separate. See [supabase/README.md](supabase/README.md). The recommendation results
+> screen and account-deletion confirmation still need integration.
 
 ---
 
@@ -54,6 +58,11 @@ flutter test                # run tests
 flutter build apk           # Android release build
 flutter build ios           # iOS release build
 ```
+
+The Windows workspace also has a portable Flutter 3.47.8 SDK in ignored `tmp/`.
+Use `./scripts/flutter.ps1 analyze --no-pub` or `./scripts/flutter.ps1 test --no-pub`
+without changing your global PATH. See [local build verification](docs/BUILD_VERIFICATION.md)
+for the checks performed and the remaining device/deployment limits.
 
 ## 📁 Project structure
 
