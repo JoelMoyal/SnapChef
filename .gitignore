@@ -34,6 +34,11 @@ migrate_working_dir/
 /coverage/
 /tmp/
 
+# Local keys (templates: env.example.json, supabase/functions/.env.example)
+/env.json
+supabase/functions/.env
+supabase/.temp/
+
 # Symbolication related
 app.*.symbols
 

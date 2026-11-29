@@ -67,6 +67,27 @@ change it. Run the function's tests with
 function, run `flutter run --dart-define=STUB_DETECTION=true`, which returns
 the same few ingredients for any photo.
 
+## Recommendations
+
+"Find recipes" saves the confirmed ingredient list, and
+`RecommendationsScreen` ranks published recipes against it:
+
+- `data/recommendation_repository.dart` loads published recipes (the
+  SnapChef catalog plus community recipes) from the `recipes` table.
+- `application/recommendation_engine.dart` is pure Dart and unit-tested. It
+  compares names with `Ingredient.keyFor`, so "Tomatoes" covers "tomato". It
+  drops recipes that clash with the user's meal types, cuisines, diets or
+  allergens, and needs at least one ingredient the user has. Results are
+  ordered by fewest missing, then most matched, then title.
+- `application/recommendation_providers.dart` recomputes when the
+  ingredients, preferences or the pantry-staples switch change.
+
+Ranking runs in the app rather than in the `recommend_recipes` SQL function
+so names match the same way as on the ingredient list. That function only
+trims and lowercases names, so "tomatoes" won't match "tomato" there. Move
+ranking to the database if the published catalog grows past a few thousand
+recipes.
+
 ## Rules of thumb
 
 - UI depends on **interfaces**, never on a concrete data source. Swap the stub
