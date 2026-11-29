@@ -2,19 +2,24 @@
 
 Snap a photo of the ingredients you have on hand and get recipe suggestions you can actually make. SnapChef is a cross-platform **Flutter** app (iOS + Android).
 
-> **Status:** in development. Accounts, preferences, ingredient capture and recipe
-> screens are implemented. Recipe storage, bookmarks, recommendation SQL and
-> account-data deletion have local migrations and backend code; deployment is
-> separate. See [supabase/README.md](supabase/README.md). The recommendation results
-> screen and account-deletion confirmation still need integration.
+> **Status:** feature-complete MVP, not yet deployed. Accounts, food
+> preferences, photo ingredient capture, ranked recipe recommendations, and
+> recipe authoring, community and bookmarks are implemented and tested.
+> Still to do: the account-deletion screen, deploying the database and Edge
+> Functions, and testing on physical devices. To connect your own keys, see
+> **[docs/SETUP.md](docs/SETUP.md)**.
 
 ---
 
-## ✨ What it does (planned)
+## ✨ What it does
 
 1. **Snap** a photo of your ingredients (or pick one from your gallery).
 2. SnapChef **detects** the ingredients, and you fix anything it got wrong.
-3. You get a list of **recipe suggestions** you can cook with what you have.
+3. You get **recipe suggestions** ranked by what you already have, filtered by
+   your meal, cuisine, diet and allergen preferences, with a shopping list for
+   anything missing.
+4. You can write your own recipes, keep them private or **publish** them to
+   the community, and save other people's recipes.
 
 ## 🛠 Tech stack
 
@@ -43,10 +48,14 @@ flutter pub get
 
 ### Run
 
+Put your Supabase keys in `env.json` first; [docs/SETUP.md](docs/SETUP.md)
+explains each key and how to set up the database and Edge Functions.
+
 ```bash
-flutter run                 # runs on a connected device / simulator
-flutter run -d ios          # force iOS
-flutter run -d android      # force Android
+cp env.example.json env.json                  # then fill in your keys
+flutter run --dart-define-from-file=env.json  # run with your keys
+flutter run                                   # run against the team project
+flutter run -d ios                            # force iOS (add -d android for Android)
 ```
 
 ### Common commands

@@ -89,14 +89,14 @@ Owners lead design and integration for their stream. Every major pull request ne
 
 **Target: Week 3**
 
-- [ ] Add camera capture and photo-library selection.
-- [ ] Request permissions only when needed.
-- [ ] Explain denied permissions and offer manual entry.
-- [ ] Submit images through a protected backend integration.
-- [ ] Show analyzing, success, empty-result, failure, and retry states.
-- [ ] Combine duplicate detections.
-- [ ] Let users add, remove, and rename ingredients before confirmation.
-- [ ] Test permissions, offline behavior, timeouts, empty detection, and retry.
+- [x] Add camera capture and photo-library selection.
+- [x] Request permissions only when needed.
+- [x] Explain denied permissions and offer manual entry.
+- [x] Submit images through a protected backend integration.
+- [x] Show analyzing, success, empty-result, failure, and retry states.
+- [x] Combine duplicate detections.
+- [x] Let users add, remove, and rename ingredients before confirmation.
+- [x] Test permissions, offline behavior, timeouts, empty detection, and retry.
 
 **Checkpoint 3 — Reliable ingredient input:** On a physical device, camera, gallery, and manual entry work; results are editable; duplicates combine; recognition failure never blocks manual entry; and a confirmed list reaches recommendations.
 
@@ -104,15 +104,15 @@ Owners lead design and integration for their stream. Every major pull request ne
 
 **Target: Week 4**
 
-- [ ] Exclude recipes conflicting with selected allergens and preferences.
-- [ ] Require at least one matched confirmed ingredient.
-- [ ] Calculate matched and missing ingredient counts.
-- [ ] Sort by fewest missing ingredients, then most matched ingredients.
-- [ ] Show title, photo when available, meal type, cuisine, and match counts.
-- [ ] Label recipe-detail ingredients as available or missing.
-- [ ] Refresh after ingredient or preference changes.
-- [ ] Provide actions for no-match states.
-- [ ] Unit-test filtering, ranking, ties, normalization, and empty inputs.
+- [x] Exclude recipes conflicting with selected allergens and preferences.
+- [x] Require at least one matched confirmed ingredient.
+- [x] Calculate matched and missing ingredient counts.
+- [x] Sort by fewest missing ingredients, then most matched ingredients.
+- [x] Show title, photo when available, meal type, cuisine, and match counts.
+- [x] Label recipe-detail ingredients as available or missing.
+- [x] Refresh after ingredient or preference changes.
+- [x] Provide actions for no-match states.
+- [x] Unit-test filtering, ranking, ties, normalization, and empty inputs.
 
 **Checkpoint 4 — End-to-end core value:** A photo or manual list produces deterministic recommendations that obey preferences and allergens; ordering and detail labels are correct; changing inputs refreshes results.
 
