@@ -1,7 +1,9 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/widgets/adaptive.dart';
 import '../../recipes/application/recipe_providers.dart';
 import '../application/recommendation_engine.dart';
 import '../application/recommendation_providers.dart';
@@ -96,14 +98,36 @@ class RecommendedRecipeScreen extends ConsumerWidget {
             ),
           const SizedBox(height: 20),
           Text('Ingredients', style: theme.textTheme.titleLarge),
-          for (final (i, line) in recipe.ingredients.indexed)
-            _IngredientRow(label: line.label, status: match.statuses[i]),
+          const SizedBox(height: 8),
+          Card(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                children: [
+                  for (final (i, line) in recipe.ingredients.indexed) ...[
+                    if (i > 0) const Divider(height: 1),
+                    _IngredientRow(
+                      label: line.label,
+                      status: match.statuses[i],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
           if (match.missingCount > 0)
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
                 onPressed: () => _copyShoppingList(context),
-                icon: const Icon(Icons.copy_outlined),
+                icon: Icon(
+                  adaptiveIcon(
+                    context,
+                    Icons.copy_outlined,
+                    CupertinoIcons.doc_on_doc,
+                  ),
+                ),
                 label: const Text('Copy shopping list'),
               ),
             ),
@@ -147,15 +171,20 @@ class _IngredientRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final ios = useCupertino(context);
     final (icon, color, note) = switch (status) {
-      IngredientStatus.have => (Icons.check_circle, colors.primary, 'You have'),
+      IngredientStatus.have => (
+        ios ? CupertinoIcons.checkmark_circle_fill : Icons.check_circle,
+        colors.primary,
+        'You have',
+      ),
       IngredientStatus.staple => (
-        Icons.kitchen_outlined,
+        ios ? CupertinoIcons.cube_box : Icons.kitchen_outlined,
         colors.onSurfaceVariant,
         'Pantry',
       ),
       IngredientStatus.missing => (
-        Icons.add_shopping_cart,
+        ios ? CupertinoIcons.cart_badge_plus : Icons.add_shopping_cart,
         colors.error,
         'Missing',
       ),
@@ -225,7 +254,11 @@ class _SaveButtonState extends ConsumerState<_SaveButton> {
     final isSaved = saved.valueOrNull ?? false;
     return FilledButton.tonalIcon(
       onPressed: _busy || !saved.hasValue ? null : () => _toggle(isSaved),
-      icon: Icon(isSaved ? Icons.bookmark : Icons.bookmark_add_outlined),
+      icon: Icon(
+        useCupertino(context)
+            ? (isSaved ? CupertinoIcons.bookmark_fill : CupertinoIcons.bookmark)
+            : (isSaved ? Icons.bookmark : Icons.bookmark_add_outlined),
+      ),
       label: Text(isSaved ? 'Saved' : 'Save recipe'),
     );
   }

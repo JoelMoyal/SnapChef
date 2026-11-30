@@ -1,6 +1,8 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/widgets/adaptive.dart';
 import '../../accounts/presentation/preferences_screen.dart';
 import '../../recipes/presentation/recipes_screen.dart' show RecipeThumbnail;
 import '../application/ingredient_providers.dart';
@@ -27,7 +29,8 @@ class RecommendationsScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Recipe ideas')),
       body: results.when(
         skipLoadingOnReload: true,
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () =>
+            const Center(child: CircularProgressIndicator.adaptive()),
         error: (error, _) => Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(16),
@@ -46,7 +49,7 @@ class RecommendationsScreen extends ConsumerWidget {
             ),
           ),
         ),
-        data: (results) => RefreshIndicator(
+        data: (results) => RefreshIndicator.adaptive(
           onRefresh: () async {
             _reload(ref);
             await ref.read(recommendationsProvider.future);
@@ -89,7 +92,13 @@ class _Results extends ConsumerWidget {
             ),
             TextButton.icon(
               onPressed: () => Navigator.of(context).pop(),
-              icon: const Icon(Icons.edit_outlined),
+              icon: Icon(
+                adaptiveIcon(
+                  context,
+                  Icons.edit_outlined,
+                  CupertinoIcons.pencil,
+                ),
+              ),
               label: const Text('Edit'),
             ),
           ],
@@ -105,10 +114,7 @@ class _Results extends ConsumerWidget {
               ),
           ],
         ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('I have salt, pepper, oil and water'),
-          subtitle: const Text('Don’t count them as missing'),
+        _StaplesSwitch(
           value: ref.watch(assumePantryStaplesProvider),
           onChanged: (value) =>
               ref.read(assumePantryStaplesProvider.notifier).state = value,
@@ -202,6 +208,39 @@ class _Results extends ConsumerWidget {
   }
 }
 
+/// "I have salt, pepper, oil and water", with the native iOS switch on
+/// iPhones.
+class _StaplesSwitch extends StatelessWidget {
+  const _StaplesSwitch({required this.value, required this.onChanged});
+
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    const title = Text('I have salt, pepper, oil and water');
+    const subtitle = Text('Don’t count them as missing');
+    if (!useCupertino(context)) {
+      return SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: title,
+        subtitle: subtitle,
+        value: value,
+        onChanged: onChanged,
+      );
+    }
+    return MergeSemantics(
+      child: ListTile(
+        contentPadding: EdgeInsets.zero,
+        title: title,
+        subtitle: subtitle,
+        trailing: CupertinoSwitch(value: value, onChanged: onChanged),
+        onTap: () => onChanged(!value),
+      ),
+    );
+  }
+}
+
 String _recipes(int count) => count == 1 ? '1 recipe' : '$count recipes';
 
 class _MatchCard extends StatelessWidget {
@@ -245,7 +284,11 @@ class _MatchCard extends StatelessWidget {
                       Row(
                         children: [
                           Icon(
-                            Icons.check_circle,
+                            adaptiveIcon(
+                              context,
+                              Icons.check_circle,
+                              CupertinoIcons.checkmark_circle_fill,
+                            ),
                             size: 18,
                             color: theme.colorScheme.primary,
                           ),
@@ -273,7 +316,14 @@ class _MatchCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right),
+              Icon(
+                adaptiveIcon(
+                  context,
+                  Icons.chevron_right,
+                  CupertinoIcons.chevron_forward,
+                ),
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ],
           ),
         ),
