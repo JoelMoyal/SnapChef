@@ -1,3 +1,4 @@
+import type { SessionCheck } from "./auth.ts";
 import { type Detector, ProviderError } from "./gemini.ts";
 
 /** Formats the vision model accepts. */
@@ -22,12 +23,20 @@ const base64 = /^[A-Za-z0-9+/]+={0,2}$/;
  * - 200 { "ingredients": [{ "name": "tomato" }, ...] }, possibly empty
  * - 4xx/5xx { "error": "<code>", "message": "<text>" }
  *
- * Pass a null [detect] when the provider isn't configured.
+ * Only signed-in users get past [isSignedIn], so the provider quota can't be
+ * spent with the app's public key alone. Pass a null [detect] when the
+ * provider isn't configured.
  */
-export function createHandler(detect: Detector | null) {
+export function createHandler(
+  detect: Detector | null,
+  isSignedIn: SessionCheck,
+) {
   return async (req: Request): Promise<Response> => {
     if (req.method !== "POST") {
       return failure(405, "method_not_allowed", "Use POST.");
+    }
+    if (!(await isSignedIn(req))) {
+      return failure(401, "unauthorized", "Log in to scan photos.");
     }
     if (detect === null) {
       console.error("GEMINI_API_KEY is not set");
