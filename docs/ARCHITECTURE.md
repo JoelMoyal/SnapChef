@@ -47,8 +47,10 @@ resized photo to the `detect-ingredients` Supabase Edge Function
 ingredients and returns their names:
 
 - The Gemini API key is an Edge Function secret, never in the app.
-- Only signed-in users can call the function: the platform's JWT check (on by
-  default; don't deploy with `--no-verify-jwt`) rejects other requests.
+- Only signed-in users can call the function. It checks the caller's session
+  with Supabase Auth itself, because the platform's JWT check also lets
+  through requests that carry only the app's publishable key. Keep that check
+  on anyway (don't deploy with `--no-verify-jwt`).
 - Photos are not stored by the function or by Gemini (`store: false`).
 - `gemini.ts` is the only provider-specific file. Swapping models or
   providers doesn't touch the app.
