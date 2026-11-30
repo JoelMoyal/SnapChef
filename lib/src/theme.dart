@@ -54,5 +54,13 @@ final ThemeData snapChefTheme = ThemeData(
     foregroundColor: BrandColors.ink,
   ),
   textButtonTheme: TextButtonThemeData(style: _textButtonStyle),
-  outlinedButtonTheme: OutlinedButtonThemeData(style: _textButtonStyle),
+  outlinedButtonTheme: OutlinedButtonThemeData(
+    style: _textButtonStyle.copyWith(
+      side: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.disabled)
+            ? null
+            : const BorderSide(color: BrandColors.orange),
+      ),
+    ),
+  ),
 );
