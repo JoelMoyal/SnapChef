@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/widgets/adaptive.dart';
 import '../../../theme.dart';
 import '../../accounts/presentation/preferences_screen.dart';
-import '../../recipes/presentation/recipes_screen.dart' show RecipeThumbnail;
+import '../../recipes/presentation/recipe_page.dart' show RecipeThumbnail;
 import '../application/ingredient_providers.dart';
 import '../application/recommendation_engine.dart';
 import '../application/recommendation_providers.dart';
@@ -266,9 +266,9 @@ class _MatchCard extends StatelessWidget {
           padding: const EdgeInsets.all(12),
           child: Row(
             children: [
-              SizedBox.square(
-                dimension: 48,
-                child: Center(child: RecipeThumbnail(path: recipe.photoPath)),
+              RecipeThumbnail(
+                path: recipe.photoPath,
+                mealType: recipe.mealType,
               ),
               const SizedBox(width: 12),
               Expanded(

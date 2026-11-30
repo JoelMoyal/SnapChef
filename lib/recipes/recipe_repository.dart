@@ -64,14 +64,33 @@ abstract interface class RecipeDataSource {
   Future<Map<String, dynamic>> create(RecipeDraft draft);
   Future<Map<String, dynamic>> update(String id, RecipeDraft draft);
   Future<Map<String, dynamic>> get(String id);
-  Future<List<Map<String, dynamic>>> mine({int offset = 0});
+
+  /// The four recipe lists. Each can be narrowed by meal type, cuisine and a
+  /// [search] on the title, and is read 30 rows at a time from [offset].
+  Future<List<Map<String, dynamic>>> mine({
+    String? mealType,
+    String? cuisine,
+    String? search,
+    int offset = 0,
+  });
   Future<List<Map<String, dynamic>>> community({
     String? mealType,
     String? cuisine,
+    String? search,
     int offset = 0,
   });
-  Future<List<Map<String, dynamic>>> catalog({int offset = 0});
-  Future<List<Map<String, dynamic>>> saved({int offset = 0});
+  Future<List<Map<String, dynamic>>> catalog({
+    String? mealType,
+    String? cuisine,
+    String? search,
+    int offset = 0,
+  });
+  Future<List<Map<String, dynamic>>> saved({
+    String? mealType,
+    String? cuisine,
+    String? search,
+    int offset = 0,
+  });
   Future<bool> isSaved(String id);
   Future<void> delete(String id);
   Future<void> save(String id);
@@ -122,11 +141,18 @@ class RecipeRepository implements RecipeDataSource {
       await client.from('recipes').select().eq('id', id).single();
 
   @override
-  Future<List<Map<String, dynamic>>> mine({int offset = 0}) async =>
-      await client
-          .from('recipes')
-          .select()
-          .eq('owner_id', _userId)
+  Future<List<Map<String, dynamic>>> mine({
+    String? mealType,
+    String? cuisine,
+    String? search,
+    int offset = 0,
+  }) async =>
+      await _narrow(
+            client.from('recipes').select().eq('owner_id', _userId),
+            mealType: mealType,
+            cuisine: cuisine,
+            search: search,
+          )
           .order('created_at', ascending: false)
           .order('id')
           .range(_offset(offset), _offset(offset) + 29);
@@ -136,31 +162,36 @@ class RecipeRepository implements RecipeDataSource {
   Future<List<Map<String, dynamic>>> community({
     String? mealType,
     String? cuisine,
+    String? search,
     int offset = 0,
-  }) async {
-    var query = client
-        .from('recipes')
-        .select()
-        .eq('source', 'community')
-        .eq('visibility', 'published')
-        .or('owner_id.neq.$_userId,owner_id.is.null');
-    if (mealType != null) query = query.eq('meal_type', mealType);
-    if (cuisine != null) query = query.eq('cuisine', cuisine);
-    return await query
-        .order('published_at', ascending: false)
-        .order('id')
-        .range(_offset(offset), _offset(offset) + 29);
-  }
-
-  @override
-  Future<List<Map<String, dynamic>>> catalog({int offset = 0}) async =>
-      await client
-          .from('recipes')
-          .select()
-          .eq('source', 'catalog')
-          .order('title')
+  }) async =>
+      await _narrow(
+            client
+                .from('recipes')
+                .select()
+                .eq('source', 'community')
+                .eq('visibility', 'published')
+                .or('owner_id.neq.$_userId,owner_id.is.null'),
+            mealType: mealType,
+            cuisine: cuisine,
+            search: search,
+          )
+          .order('published_at', ascending: false)
           .order('id')
           .range(_offset(offset), _offset(offset) + 29);
+
+  @override
+  Future<List<Map<String, dynamic>>> catalog({
+    String? mealType,
+    String? cuisine,
+    String? search,
+    int offset = 0,
+  }) async => await _narrow(
+    client.from('recipes').select().eq('source', 'catalog'),
+    mealType: mealType,
+    cuisine: cuisine,
+    search: search,
+  ).order('title').order('id').range(_offset(offset), _offset(offset) + 29);
 
   /// The UI must obtain confirmation before calling this method.
   @override
@@ -206,14 +237,44 @@ class RecipeRepository implements RecipeDataSource {
 
   /// An unavailable (unpublished) original is omitted by the inner join/RLS.
   @override
-  Future<List<Map<String, dynamic>>> saved({int offset = 0}) async =>
-      await client
-          .from('saved_recipes')
-          .select('saved_at, recipes!inner(*)')
-          .eq('user_id', _userId)
+  Future<List<Map<String, dynamic>>> saved({
+    String? mealType,
+    String? cuisine,
+    String? search,
+    int offset = 0,
+  }) async =>
+      await _narrow(
+            client
+                .from('saved_recipes')
+                .select('saved_at, recipes!inner(*)')
+                .eq('user_id', _userId),
+            mealType: mealType,
+            cuisine: cuisine,
+            search: search,
+            // The inner join filters saved rows by the recipe's columns.
+            table: 'recipes.',
+          )
           .order('saved_at', ascending: false)
           .order('recipe_id')
           .range(_offset(offset), _offset(offset) + 29);
+
+  /// Adds the optional meal type, cuisine and title search to a list query.
+  /// [table] prefixes the columns when they live on a joined table.
+  PostgrestFilterBuilder<T> _narrow<T>(
+    PostgrestFilterBuilder<T> query, {
+    String? mealType,
+    String? cuisine,
+    String? search,
+    String table = '',
+  }) {
+    if (mealType != null) query = query.eq('${table}meal_type', mealType);
+    if (cuisine != null) query = query.eq('${table}cuisine', cuisine);
+    final words = search?.trim() ?? '';
+    if (words.isNotEmpty) {
+      query = query.ilike('${table}title', '%${escapeLike(words)}%');
+    }
+    return query;
+  }
 
   Future<List<Map<String, dynamic>>> recommend(List<String> ingredients) async {
     _userId;
@@ -273,3 +334,8 @@ class RecipeRepository implements RecipeDataSource {
     return offset;
   }
 }
+
+/// [text] with the LIKE wildcards `%` and `_` (and the escape character)
+/// escaped, so a search for "50%" matches those characters literally.
+String escapeLike(String text) =>
+    text.replaceAllMapped(RegExp(r'[%_\\]'), (m) => '\\${m[0]}');
