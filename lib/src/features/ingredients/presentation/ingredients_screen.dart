@@ -25,6 +25,9 @@ class _IngredientsScreenState extends ConsumerState<IngredientsScreen> {
   final _newIngredient = TextEditingController();
   final _newIngredientFocus = FocusNode();
 
+  /// The first chip, which is the newest ingredient.
+  final _newestChip = GlobalKey();
+
   IngredientScanController get _scanner =>
       ref.read(ingredientScanProvider.notifier);
 
@@ -46,7 +49,19 @@ class _IngredientsScreenState extends ConsumerState<IngredientsScreen> {
       _showSnackBar(
         const SnackBar(content: Text('That’s already on your list.')),
       );
+      return;
     }
+    // With the keyboard up the list sits below the fold. Scroll just enough
+    // to show the new chip, so people can see what they've added.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final chip = _newestChip.currentContext;
+      if (chip == null || !chip.mounted) return;
+      Scrollable.ensureVisible(
+        chip,
+        duration: const Duration(milliseconds: 200),
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      );
+    });
   }
 
   Future<void> _rename(Ingredient ingredient) async {
@@ -115,138 +130,143 @@ class _IngredientsScreenState extends ConsumerState<IngredientsScreen> {
     return Column(
       children: [
         Expanded(
-          child: ListView(
+          // Not a lazy list: the newest chip must exist to scroll it into view.
+          child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            children: [
-              Text(
-                'What’s in your kitchen?',
-                style: theme.textTheme.headlineSmall,
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Snap your fridge, pantry or groceries. We’ll list what we '
-                'see, and you can fix anything we get wrong.',
-              ),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  Expanded(
-                    child: FilledButton.icon(
-                      style: photoButtonStyle,
-                      onPressed: scan.analyzing
-                          ? null
-                          : () => _scanner.scan(PhotoSource.camera),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'What’s in your kitchen?',
+                  style: theme.textTheme.headlineSmall,
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Snap your fridge, pantry or groceries. We’ll list what we '
+                  'see, and you can fix anything we get wrong.',
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        style: photoButtonStyle,
+                        onPressed: scan.analyzing
+                            ? null
+                            : () => _scanner.scan(PhotoSource.camera),
+                        icon: Icon(
+                          adaptiveIcon(
+                            context,
+                            Icons.photo_camera_outlined,
+                            CupertinoIcons.camera,
+                          ),
+                        ),
+                        label: const Text('Take photo'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton.tonalIcon(
+                        style: photoButtonStyle,
+                        onPressed: scan.analyzing
+                            ? null
+                            : () => _scanner.scan(PhotoSource.gallery),
+                        icon: Icon(
+                          adaptiveIcon(
+                            context,
+                            Icons.photo_library_outlined,
+                            CupertinoIcons.photo_on_rectangle,
+                          ),
+                        ),
+                        label: const Text('Choose photo'),
+                      ),
+                    ),
+                  ],
+                ),
+                _ScanStatusView(
+                  status: scan.status,
+                  onRetry: _scanner.retry,
+                  onTypeInstead: _newIngredientFocus.requestFocus,
+                ),
+                const SizedBox(height: 24),
+                TextField(
+                  controller: _newIngredient,
+                  focusNode: _newIngredientFocus,
+                  textCapitalization: TextCapitalization.sentences,
+                  textInputAction: TextInputAction.done,
+                  // Keeps the keyboard open to type several in a row.
+                  onEditingComplete: _addTyped,
+                  decoration: InputDecoration(
+                    labelText: 'Add an ingredient',
+                    hintText: 'For example: eggs, spinach',
+                    // iOS uses the theme's filled field instead.
+                    border: useCupertino(context)
+                        ? null
+                        : const OutlineInputBorder(),
+                    suffixIcon: IconButton(
                       icon: Icon(
                         adaptiveIcon(
                           context,
-                          Icons.photo_camera_outlined,
-                          CupertinoIcons.camera,
+                          Icons.add,
+                          CupertinoIcons.add_circled_solid,
                         ),
                       ),
-                      label: const Text('Take photo'),
+                      tooltip: 'Add ingredient',
+                      onPressed: _addTyped,
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton.tonalIcon(
-                      style: photoButtonStyle,
-                      onPressed: scan.analyzing
-                          ? null
-                          : () => _scanner.scan(PhotoSource.gallery),
-                      icon: Icon(
-                        adaptiveIcon(
-                          context,
-                          Icons.photo_library_outlined,
-                          CupertinoIcons.photo_on_rectangle,
-                        ),
-                      ),
-                      label: const Text('Choose photo'),
-                    ),
-                  ),
-                ],
-              ),
-              _ScanStatusView(
-                status: scan.status,
-                onRetry: _scanner.retry,
-                onTypeInstead: _newIngredientFocus.requestFocus,
-              ),
-              const SizedBox(height: 24),
-              TextField(
-                controller: _newIngredient,
-                focusNode: _newIngredientFocus,
-                textCapitalization: TextCapitalization.sentences,
-                textInputAction: TextInputAction.done,
-                // Keeps the keyboard open to type several in a row.
-                onEditingComplete: _addTyped,
-                decoration: InputDecoration(
-                  labelText: 'Add an ingredient',
-                  hintText: 'For example: eggs, spinach',
-                  // iOS uses the theme's filled field instead.
-                  border: useCupertino(context)
-                      ? null
-                      : const OutlineInputBorder(),
-                  suffixIcon: IconButton(
-                    icon: Icon(
-                      adaptiveIcon(
-                        context,
-                        Icons.add,
-                        CupertinoIcons.add_circled_solid,
-                      ),
-                    ),
-                    tooltip: 'Add ingredient',
-                    onPressed: _addTyped,
                   ),
                 ),
-              ),
-              _QuickAdd(
-                onList: {for (final ingredient in ingredients) ingredient.id},
-                onAdd: _scanner.add,
-              ),
-              const SizedBox(height: 24),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      ingredients.isEmpty
-                          ? 'Your ingredients'
-                          : 'Your ingredients (${ingredients.length})',
-                      style: theme.textTheme.titleMedium,
-                    ),
-                  ),
-                  if (ingredients.isNotEmpty)
-                    TextButton(onPressed: _clear, child: const Text('Clear')),
-                ],
-              ),
-              const SizedBox(height: 12),
-              if (ingredients.isEmpty)
-                Text(
-                  'Nothing here yet. Take a photo or type an ingredient.',
-                  style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-                )
-              else ...[
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                _QuickAdd(
+                  onList: {for (final ingredient in ingredients) ingredient.id},
+                  onAdd: _scanner.add,
+                ),
+                const SizedBox(height: 24),
+                Row(
                   children: [
-                    for (final ingredient in ingredients)
-                      InputChip(
-                        key: ValueKey(ingredient.id),
-                        label: Text(ingredient.name),
-                        tooltip: 'Rename ${ingredient.name}',
-                        onPressed: () => _rename(ingredient),
-                        onDeleted: () => _remove(ingredient),
-                        deleteButtonTooltipMessage: 'Remove ${ingredient.name}',
+                    Expanded(
+                      child: Text(
+                        ingredients.isEmpty
+                            ? 'Your ingredients'
+                            : 'Your ingredients (${ingredients.length})',
+                        style: theme.textTheme.titleMedium,
                       ),
+                    ),
+                    if (ingredients.isNotEmpty)
+                      TextButton(onPressed: _clear, child: const Text('Clear')),
                   ],
                 ),
                 const SizedBox(height: 12),
-                Text(
-                  'Tap an ingredient to rename it.',
-                  style: theme.textTheme.bodySmall,
-                ),
+                if (ingredients.isEmpty)
+                  Text(
+                    'Nothing here yet. Take a photo or type an ingredient.',
+                    style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+                  )
+                else ...[
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final (i, ingredient) in ingredients.indexed)
+                        InputChip(
+                          key: i == 0 ? _newestChip : ValueKey(ingredient.id),
+                          label: Text(ingredient.name),
+                          tooltip: 'Rename ${ingredient.name}',
+                          onPressed: () => _rename(ingredient),
+                          onDeleted: () => _remove(ingredient),
+                          deleteButtonTooltipMessage:
+                              'Remove ${ingredient.name}',
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Tap an ingredient to rename it.',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
         SafeArea(

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/widgets/adaptive.dart';
+import '../../../theme.dart';
 import '../../recipes/application/recipe_providers.dart';
 import '../application/recommendation_engine.dart';
 import '../application/recommendation_providers.dart';
@@ -175,7 +176,7 @@ class _IngredientRow extends StatelessWidget {
     final (icon, color, note) = switch (status) {
       IngredientStatus.have => (
         ios ? CupertinoIcons.checkmark_circle_fill : Icons.check_circle,
-        colors.primary,
+        BrandColors.orangeText,
         'You have',
       ),
       IngredientStatus.staple => (

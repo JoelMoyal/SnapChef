@@ -48,7 +48,9 @@ ThemeData buildSnapChefTheme(TargetPlatform platform) {
         dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
       ).copyWith(
         primary: BrandColors.orange,
-        onPrimary: Colors.white,
+        // White on this orange is 2.6:1, below the 4.5:1 that text needs.
+        // Dark ink is 6.7:1.
+        onPrimary: BrandColors.ink,
         secondary: BrandColors.lightOrange,
         onSecondary: BrandColors.ink,
         tertiary: BrandColors.green,

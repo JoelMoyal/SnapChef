@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/widgets/adaptive.dart';
+import '../../../theme.dart';
 import '../../accounts/presentation/preferences_screen.dart';
 import '../../recipes/presentation/recipes_screen.dart' show RecipeThumbnail;
 import '../application/ingredient_providers.dart';
@@ -13,8 +14,8 @@ import 'recommended_recipe_screen.dart';
 
 /// Owner: Joël — recommendations (Phase 4).
 ///
-/// Recipes ranked against the confirmed ingredients: fewest missing first,
-/// then most matched. Recipes that clash with the user's food preferences
+/// Recipes ranked against the confirmed ingredients: ones whose main
+/// ingredient is on the list first, then fewest missing. Recipes that clash with the user's food preferences
 /// are left out, and the empty state says when that happened.
 class RecommendationsScreen extends ConsumerWidget {
   const RecommendationsScreen({super.key});
@@ -296,7 +297,7 @@ class _MatchCard extends StatelessWidget {
                           Text(
                             'You have everything',
                             style: theme.textTheme.labelLarge?.copyWith(
-                              color: theme.colorScheme.primary,
+                              color: BrandColors.orangeText,
                             ),
                           ),
                         ],

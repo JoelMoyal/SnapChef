@@ -40,6 +40,30 @@ void main() {
       expect(results.matches[1].missing, ['feta']);
     });
 
+    test('recipes missing their main ingredient come last', () {
+      final results = recommend(
+        recipes: [
+          // 2 missing, but the main ingredient (potatoes) is one of them.
+          testRecipe('Potato pancakes', ['potatoes', 'onion', 'egg', 'flour']),
+          // 3 missing, main ingredient on the list.
+          testRecipe('Shakshuka', [
+            'eggs',
+            'tomatoes',
+            'onion',
+            'cumin',
+            'paprika',
+            'pepper flakes',
+          ]),
+          // Staples are skipped when finding the main ingredient.
+          testRecipe('Miso soup', ['water', 'miso', 'tofu', 'b', 'c']),
+        ],
+        have: _have(['eggs', 'tomatoes', 'onion', 'miso']),
+      );
+
+      expect(_titles(results), ['Shakshuka', 'Miso soup', 'Potato pancakes']);
+      expect(results.matches.last.hasMainIngredient, isFalse);
+    });
+
     test('a recipe needs at least one of the ingredients', () {
       final results = recommend(
         recipes: [

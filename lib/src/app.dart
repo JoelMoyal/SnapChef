@@ -64,14 +64,27 @@ class _HomeShellState extends State<HomeShell> {
     ),
   ];
 
-  void _select(int index) => setState(() => _index = index);
+  /// Tabs opened so far. Each is built on its first visit and then kept, so
+  /// switching tabs doesn't reset filters, scroll position or drafts.
+  final _opened = <int>{0};
+
+  void _select(int index) => setState(() {
+    _index = index;
+    _opened.add(index);
+  });
 
   @override
   Widget build(BuildContext context) {
     final ios = isCupertino(Theme.of(context).platform);
     return Scaffold(
       appBar: AppBar(title: Text(_tabs[_index].label)),
-      body: _screens[_index],
+      body: IndexedStack(
+        index: _index,
+        children: [
+          for (final (i, screen) in _screens.indexed)
+            _opened.contains(i) ? screen : const SizedBox.shrink(),
+        ],
+      ),
       bottomNavigationBar: ios
           ? CupertinoTabBar(
               currentIndex: _index,

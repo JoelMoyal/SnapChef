@@ -104,6 +104,13 @@ void main() {
     await _tap(tester, find.text('Account'));
     expect(find.text('Ana Lopez'), findsOneWidget);
     await _tap(tester, find.text('Log out'));
+    // Asks first; Cancel keeps the user signed in.
+    expect(find.text('Log out?'), findsOneWidget);
+    await _tap(tester, find.text('Cancel'));
+    expect(find.text('Ana Lopez'), findsOneWidget);
+
+    await _tap(tester, find.text('Log out'));
+    await _tap(tester, find.widgetWithText(TextButton, 'Log out'));
 
     expect(find.text('Create account'), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
@@ -265,5 +272,26 @@ void main() {
     expect(await selected('Vegan'), isTrue);
     expect(await selected('Italian'), isFalse);
     expect(await selected('Peanuts'), isTrue);
+  });
+
+  testWidgets('the password can be shown and hidden again', (tester) async {
+    await _pumpApp(tester);
+    await _tap(tester, find.text('Log in'));
+    await tester.enterText(_field('Password'), 'secret123');
+    bool hidden() => tester
+        .widget<TextField>(
+          find.descendant(
+            of: _field('Password'),
+            matching: find.byType(TextField),
+          ),
+        )
+        .obscureText;
+    expect(hidden(), isTrue);
+
+    await _tap(tester, find.byTooltip('Show password'));
+    expect(hidden(), isFalse);
+
+    await _tap(tester, find.byTooltip('Hide password'));
+    expect(hidden(), isTrue);
   });
 }
