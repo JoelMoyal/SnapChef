@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<defs>
+  <linearGradient id="background" x1="0" y1="0" x2="0.18" y2="1">
+    <stop offset="0" stop-color="#FD9A2B"/>
+    <stop offset="0.5" stop-color="#F57326"/>
+    <stop offset="1" stop-color="#DF4A1B"/>
+  </linearGradient>
+  <linearGradient id="leafA" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#B3D264"/><stop offset="1" stop-color="#9CC95D"/>
+  </linearGradient>
+  <linearGradient id="leafB" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#86C257"/><stop offset="1" stop-color="#9DCC60"/>
+  </linearGradient>
+</defs>
+<rect width="1024" height="1024" rx="185" fill="url(#background)"/>
+<g transform="translate(-22.210,-8.183) scale(1.168950)">
+  <mask id="cutouts" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="1000">
+    <rect width="1000" height="1000" fill="white"/>
+    <circle cx="441" cy="468" r="81" fill="black"/>
+    <g fill="none" stroke="black" stroke-width="24" stroke-linecap="round"><path d="M307.5,398 V363 Q307.5,349 321.5,349 H361"/><path d="M520,349 H559 Q573,349 573,363 V398"/><path d="M307.5,524 V558.5 Q307.5,572.5 321.5,572.5 H361"/><path d="M520,572.5 H559 Q573,572.5 573,558.5 V524"/></g>
+  </mask>
+  <g fill="#FFFDFA" mask="url(#cutouts)">
+    <circle cx="262" cy="417" r="125.5"/>
+    <circle cx="441" cy="372" r="165"/>
+    <circle cx="620" cy="417" r="125.5"/>
+    <path d="M215.9,430 L666.1,430 L619.8,640.3 A560,560 0 0 0 262.2,640.3 Z"/>
+    <path d="M286,674.9 A560,560 0 0 1 596,674.9 L596,709.9 A560,560 0 0 0 286,709.9 Z" stroke="#FFFDFA" stroke-width="36" stroke-linejoin="round"/>
+  </g>
+  <circle cx="412" cy="442" r="21" fill="#FFFDFA"/>
+  <path d="M640,279 Q694.5,193.9 603,151 Q548.5,236.1 640,279 Z" fill="url(#leafA)"/>
+  <path d="M665,285 Q752.8,304.7 777,218 Q689.2,198.3 665,285 Z" fill="url(#leafB)"/>
+</g>
+</svg>
