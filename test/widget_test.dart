@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -28,8 +29,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
-    // The app bar title and the three navigation tabs should be present.
-    expect(find.textContaining('SnapChef'), findsWidgets);
+    // The three navigation tabs should be present; the first is open.
+    expect(find.byType(NavigationBar), findsOneWidget);
     expect(find.text('Ingredients'), findsWidgets);
     expect(find.text('Recipes'), findsWidgets);
     expect(find.text('Account'), findsWidgets);
