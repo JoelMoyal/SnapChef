@@ -7,6 +7,7 @@ import 'package:snapchef/src/features/accounts/application/auth_providers.dart';
 import 'package:snapchef/src/features/accounts/data/auth_repository.dart';
 import 'package:snapchef/src/features/ingredients/application/ingredient_providers.dart';
 import 'package:snapchef/src/features/ingredients/application/ingredient_scan_controller.dart';
+import 'package:snapchef/src/features/ingredients/data/ingredient_list_store.dart';
 import 'package:snapchef/src/features/ingredients/data/ingredient_repository.dart';
 import 'package:snapchef/src/features/ingredients/data/photo_picker.dart';
 
@@ -15,6 +16,7 @@ import 'fakes.dart';
 late FakePhotoPicker picker;
 late FakeIngredientRepository repo;
 late StubAuthRepository auth;
+late MemoryIngredientListStore store;
 late ProviderContainer container;
 
 IngredientScanController get scanner =>
@@ -27,9 +29,11 @@ void main() {
     picker = FakePhotoPicker();
     repo = FakeIngredientRepository();
     auth = StubAuthRepository(latency: Duration.zero);
+    store = MemoryIngredientListStore();
     container = ProviderContainer(
       overrides: [
         authRepositoryProvider.overrideWithValue(auth),
+        ingredientListStoreProvider.overrideWithValue(store),
         photoPickerProvider.overrideWithValue(picker),
         ingredientRepositoryProvider.overrideWithValue(repo),
       ],
@@ -237,6 +241,110 @@ void main() {
     expect(container.read(confirmedIngredientsProvider), scan.ingredients);
   });
 
+  group('remembering the list', () {
+    test('brings back the saved list when the user signs in', () async {
+      store.lists['stub-1'] = ['Basil', 'Tomato'];
+
+      await _signUp('ana@example.com');
+
+      expect(names, ['Basil', 'Tomato']);
+    });
+
+    test('saves every change for the signed-in user', () async {
+      await _signUp('ana@example.com');
+
+      scanner.add('egg, milk');
+      await pumpEventQueue();
+      expect(store.lists['stub-1'], ['Egg', 'Milk']);
+
+      scanner.remove('milk');
+      await pumpEventQueue();
+      expect(store.lists['stub-1'], ['Egg']);
+    });
+
+    test('keeps each user’s list separate', () async {
+      await _signUp('ana@example.com');
+      scanner.add('egg');
+      await auth.logOut();
+      await pumpEventQueue();
+
+      await _signUp('ben@example.com');
+      expect(names, isEmpty);
+      scanner.add('milk');
+      await auth.logOut();
+      await pumpEventQueue();
+
+      await auth.logIn(email: 'ana@example.com', password: 'password123');
+      await pumpEventQueue();
+      expect(names, ['Egg']);
+      expect(store.lists, {
+        'stub-1': ['Egg'],
+        'stub-2': ['Milk'],
+      });
+    });
+
+    test('keeps what was added while the saved list loaded', () async {
+      final slow = _SlowStore()..saved = ['Basil'];
+      container.dispose();
+      container = ProviderContainer(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(auth),
+          ingredientListStoreProvider.overrideWithValue(slow),
+          photoPickerProvider.overrideWithValue(picker),
+          ingredientRepositoryProvider.overrideWithValue(repo),
+        ],
+      );
+      container.listen(ingredientScanProvider, (_, _) {});
+      await pumpEventQueue();
+
+      await _signUp('ana@example.com');
+      scanner.add('egg');
+      slow.gate.complete();
+      await pumpEventQueue();
+
+      expect(names, ['Egg', 'Basil']);
+    });
+
+    test('saves nothing while signed out', () async {
+      scanner.add('tomato');
+      await pumpEventQueue();
+
+      expect(store.lists, isEmpty);
+    });
+
+    test('works without storage when it fails', () async {
+      container.dispose();
+      container = ProviderContainer(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(auth),
+          ingredientListStoreProvider.overrideWithValue(_FailingStore()),
+          photoPickerProvider.overrideWithValue(picker),
+          ingredientRepositoryProvider.overrideWithValue(repo),
+        ],
+      );
+      container.listen(ingredientScanProvider, (_, _) {});
+      await pumpEventQueue();
+
+      await _signUp('ana@example.com');
+      scanner.add('egg');
+      await pumpEventQueue();
+
+      expect(names, ['Egg']);
+    });
+  });
+
+  test('clear empties the list and restoreAll undoes it', () {
+    scanner.add('tomato, egg');
+
+    final removed = scanner.clear();
+    expect(names, isEmpty);
+
+    scanner
+      ..add('milk')
+      ..restoreAll(removed);
+    expect(names, ['Milk', 'Tomato', 'Egg']);
+  });
+
   test('logging out clears the list and drops a scan in progress', () async {
     await auth.signUp(
       firstName: 'Ana',
@@ -263,6 +371,38 @@ void main() {
     expect(scan.status, isA<ScanIdle>());
     expect(container.read(confirmedIngredientsProvider), isEmpty);
   });
+}
+
+Future<void> _signUp(String email) async {
+  await auth.signUp(
+    firstName: 'Ana',
+    lastName: 'Lopez',
+    email: email,
+    password: 'password123',
+  );
+  await pumpEventQueue();
+}
+
+/// Holds back the saved list until [gate] completes.
+class _SlowStore extends MemoryIngredientListStore {
+  final gate = Completer<void>();
+  List<String> saved = const [];
+
+  @override
+  Future<List<String>> load(String userId) async {
+    await gate.future;
+    return saved;
+  }
+}
+
+class _FailingStore implements IngredientListStore {
+  @override
+  Future<List<String>> load(String userId) async =>
+      throw StateError('storage unavailable');
+
+  @override
+  Future<void> save(String userId, List<String> names) async =>
+      throw StateError('storage unavailable');
 }
 
 class _BrokenRepository implements IngredientRepository {

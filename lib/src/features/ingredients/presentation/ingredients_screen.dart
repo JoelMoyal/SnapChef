@@ -71,6 +71,24 @@ class _IngredientsScreenState extends ConsumerState<IngredientsScreen> {
     );
   }
 
+  void _clear() {
+    final removed = _scanner.clear();
+    _showSnackBar(
+      SnackBar(
+        content: Text(
+          removed.length == 1
+              ? 'Removed 1 ingredient'
+              : 'Removed ${removed.length} ingredients',
+        ),
+        persist: false,
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () => _scanner.restoreAll(removed),
+        ),
+      ),
+    );
+  }
+
   void _showSnackBar(SnackBar snackBar) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -181,12 +199,24 @@ class _IngredientsScreenState extends ConsumerState<IngredientsScreen> {
                   ),
                 ),
               ),
+              _QuickAdd(
+                onList: {for (final ingredient in ingredients) ingredient.id},
+                onAdd: _scanner.add,
+              ),
               const SizedBox(height: 24),
-              Text(
-                ingredients.isEmpty
-                    ? 'Your ingredients'
-                    : 'Your ingredients (${ingredients.length})',
-                style: theme.textTheme.titleMedium,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      ingredients.isEmpty
+                          ? 'Your ingredients'
+                          : 'Your ingredients (${ingredients.length})',
+                      style: theme.textTheme.titleMedium,
+                    ),
+                  ),
+                  if (ingredients.isNotEmpty)
+                    TextButton(onPressed: _clear, child: const Text('Clear')),
+                ],
               ),
               const SizedBox(height: 12),
               if (ingredients.isEmpty)
@@ -242,6 +272,68 @@ class _IngredientsScreenState extends ConsumerState<IngredientsScreen> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// One-tap buttons for common ingredients that aren't on the list yet,
+/// taken from the ingredients the starter recipes use most.
+class _QuickAdd extends StatelessWidget {
+  const _QuickAdd({required this.onList, required this.onAdd});
+
+  static const suggestions = [
+    'Eggs',
+    'Tomatoes',
+    'Onion',
+    'Garlic',
+    'Rice',
+    'Cheese',
+    'Milk',
+    'Butter',
+    'Spinach',
+    'Bell pepper',
+    'Chicken',
+    'Potatoes',
+    'Lime',
+    'Ginger',
+  ];
+
+  /// Ids of ingredients already on the list.
+  final Set<String> onList;
+  final ValueChanged<String> onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final names = [
+      for (final name in suggestions)
+        if (!onList.contains(Ingredient.keyFor(name))) name,
+    ].take(6);
+    if (names.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Quick add', style: Theme.of(context).textTheme.labelLarge),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final name in names)
+                ActionChip(
+                  avatar: Icon(
+                    adaptiveIcon(context, Icons.add, CupertinoIcons.add),
+                    size: 18,
+                  ),
+                  label: Text(name),
+                  tooltip: 'Add $name',
+                  onPressed: () => onAdd(name),
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

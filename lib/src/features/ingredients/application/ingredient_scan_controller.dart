@@ -83,11 +83,58 @@ final ingredientScanProvider =
     );
 
 class IngredientScanController extends Notifier<IngredientScanState> {
+  /// Bumped on every rebuild (sign-in, sign-out), so work started for an
+  /// earlier user can tell it's stale.
+  int _generation = 0;
+
+  /// Whether the signed-in user's saved list has been loaded. Until then,
+  /// changes aren't saved, so they can't overwrite it.
+  bool _restored = false;
+
   @override
   IngredientScanState build() {
-    // Start fresh for each signed-in user.
-    ref.watch(authStateProvider.select((auth) => auth.valueOrNull?.id));
+    final userId = ref.watch(
+      authStateProvider.select((auth) => auth.valueOrNull?.id),
+    );
+    final generation = ++_generation;
+    _restored = false;
+    if (userId != null) {
+      _restore(userId, generation);
+      listenSelf((previous, next) {
+        if (_restored &&
+            generation == _generation &&
+            !identical(previous?.ingredients, next.ingredients)) {
+          _save(userId, next.ingredients);
+        }
+      });
+    }
     return const IngredientScanState();
+  }
+
+  /// Brings back the list the user had last time, keeping anything they
+  /// added while it loaded.
+  Future<void> _restore(String userId, int generation) async {
+    List<String> saved;
+    try {
+      saved = await ref.read(ingredientListStoreProvider).load(userId);
+    } catch (_) {
+      // Remembering the list is a convenience; start empty if it fails.
+      saved = const [];
+    }
+    if (generation != _generation) return;
+    _restored = true;
+    if (saved.isEmpty) return;
+    state = state.copyWith(
+      ingredients: _merge(state.ingredients, [
+        for (final name in saved) Ingredient.named(name),
+      ]),
+    );
+  }
+
+  void _save(String userId, List<Ingredient> ingredients) {
+    ref.read(ingredientListStoreProvider).save(userId, [
+      for (final ingredient in ingredients) ingredient.name,
+    ]).ignore();
   }
 
   /// Takes or chooses a photo and adds the ingredients recognized in it.
@@ -186,6 +233,18 @@ class IngredientScanController extends Notifier<IngredientScanState> {
       ingredients: [...ingredients]
         ..insert(index.clamp(0, ingredients.length), ingredient),
     );
+  }
+
+  /// Empties the list and returns what was on it, for [restoreAll].
+  List<Ingredient> clear() {
+    final removed = state.ingredients;
+    state = state.copyWith(ingredients: const []);
+    return removed;
+  }
+
+  /// Puts back a list emptied by [clear], after anything added since.
+  void restoreAll(List<Ingredient> ingredients) {
+    state = state.copyWith(ingredients: _merge(state.ingredients, ingredients));
   }
 
   /// Hands the current list to recommendations.
