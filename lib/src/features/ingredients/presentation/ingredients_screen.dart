@@ -1,7 +1,9 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/models/ingredient.dart';
+import '../../../core/widgets/adaptive.dart';
 import '../application/ingredient_scan_controller.dart';
 import '../data/ingredient_repository.dart';
 import '../data/photo_picker.dart';
@@ -48,7 +50,7 @@ class _IngredientsScreenState extends ConsumerState<IngredientsScreen> {
   }
 
   Future<void> _rename(Ingredient ingredient) async {
-    final name = await showDialog<String>(
+    final name = await showAdaptiveDialog<String>(
       context: context,
       builder: (_) => _RenameDialog(name: ingredient.name),
     );
@@ -84,6 +86,12 @@ class _IngredientsScreenState extends ConsumerState<IngredientsScreen> {
   Widget build(BuildContext context) {
     final scan = ref.watch(ingredientScanProvider);
     final theme = Theme.of(context);
+    // iOS button labels are larger; less padding keeps both on one line.
+    final photoButtonStyle = useCupertino(context)
+        ? FilledButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+          )
+        : null;
     final ingredients = scan.ingredients;
 
     return Column(
@@ -107,20 +115,34 @@ class _IngredientsScreenState extends ConsumerState<IngredientsScreen> {
                 children: [
                   Expanded(
                     child: FilledButton.icon(
+                      style: photoButtonStyle,
                       onPressed: scan.analyzing
                           ? null
                           : () => _scanner.scan(PhotoSource.camera),
-                      icon: const Icon(Icons.photo_camera_outlined),
+                      icon: Icon(
+                        adaptiveIcon(
+                          context,
+                          Icons.photo_camera_outlined,
+                          CupertinoIcons.camera,
+                        ),
+                      ),
                       label: const Text('Take photo'),
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: FilledButton.tonalIcon(
+                      style: photoButtonStyle,
                       onPressed: scan.analyzing
                           ? null
                           : () => _scanner.scan(PhotoSource.gallery),
-                      icon: const Icon(Icons.photo_library_outlined),
+                      icon: Icon(
+                        adaptiveIcon(
+                          context,
+                          Icons.photo_library_outlined,
+                          CupertinoIcons.photo_on_rectangle,
+                        ),
+                      ),
                       label: const Text('Choose photo'),
                     ),
                   ),
@@ -142,9 +164,18 @@ class _IngredientsScreenState extends ConsumerState<IngredientsScreen> {
                 decoration: InputDecoration(
                   labelText: 'Add an ingredient',
                   hintText: 'For example: eggs, spinach',
-                  border: const OutlineInputBorder(),
+                  // iOS uses the theme's filled field instead.
+                  border: useCupertino(context)
+                      ? null
+                      : const OutlineInputBorder(),
                   suffixIcon: IconButton(
-                    icon: const Icon(Icons.add),
+                    icon: Icon(
+                      adaptiveIcon(
+                        context,
+                        Icons.add,
+                        CupertinoIcons.add_circled_solid,
+                      ),
+                    ),
                     tooltip: 'Add ingredient',
                     onPressed: _addTyped,
                   ),
@@ -199,7 +230,13 @@ class _IngredientsScreenState extends ConsumerState<IngredientsScreen> {
               onPressed: ingredients.isEmpty || scan.analyzing
                   ? null
                   : _findRecipes,
-              icon: const Icon(Icons.restaurant_menu),
+              icon: Icon(
+                adaptiveIcon(
+                  context,
+                  Icons.restaurant_menu,
+                  CupertinoIcons.search,
+                ),
+              ),
               label: const Text('Find recipes'),
             ),
           ),
@@ -446,6 +483,32 @@ class _RenameDialogState extends State<_RenameDialog> {
 
   @override
   Widget build(BuildContext context) {
+    if (useCupertino(context)) {
+      return CupertinoAlertDialog(
+        title: const Text('Rename ingredient'),
+        content: Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: CupertinoTextField(
+            controller: _name,
+            autofocus: true,
+            placeholder: 'Name',
+            textCapitalization: TextCapitalization.sentences,
+            onSubmitted: (_) => _save(),
+          ),
+        ),
+        actions: [
+          CupertinoDialogAction(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          CupertinoDialogAction(
+            isDefaultAction: true,
+            onPressed: _save,
+            child: const Text('Save'),
+          ),
+        ],
+      );
+    }
     return AlertDialog(
       title: const Text('Rename ingredient'),
       content: TextField(
