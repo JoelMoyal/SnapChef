@@ -9,6 +9,7 @@ import 'package:snapchef/src/features/accounts/data/auth_repository.dart';
 import 'package:snapchef/src/features/accounts/data/profile_repository.dart';
 import 'package:snapchef/src/features/ingredients/application/ingredient_providers.dart';
 import 'package:snapchef/src/features/ingredients/application/recommendation_providers.dart';
+import 'package:snapchef/src/features/ingredients/data/ingredient_list_store.dart';
 import 'package:snapchef/src/features/ingredients/data/ingredient_repository.dart';
 import 'package:snapchef/src/features/ingredients/data/photo_picker.dart';
 import 'package:snapchef/src/features/ingredients/presentation/ingredients_screen.dart';
@@ -19,6 +20,12 @@ late FakePhotoPicker picker;
 late FakeIngredientRepository repo;
 
 Future<void> _pumpScreen(WidgetTester tester) async {
+  // A phone-width screen tall enough to lay out the whole list: the test
+  // font draws every letter as a wide block, so chips wrap a lot.
+  tester.view
+    ..physicalSize = const Size(1179, 6000)
+    ..devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
   picker = FakePhotoPicker();
   repo = FakeIngredientRepository();
   await tester.pumpWidget(
@@ -29,6 +36,9 @@ Future<void> _pumpScreen(WidgetTester tester) async {
         ),
         photoPickerProvider.overrideWithValue(picker),
         ingredientRepositoryProvider.overrideWithValue(repo),
+        ingredientListStoreProvider.overrideWithValue(
+          MemoryIngredientListStore(),
+        ),
         recommendationRepositoryProvider.overrideWithValue(
           FakeRecommendationRepository([
             testRecipe('Spinach omelette', ['eggs', 'spinach', 'salt']),
@@ -185,5 +195,29 @@ void main() {
 
     expect(_chip('Tomato'), findsOneWidget);
     expect(find.text('That’s already on your list.'), findsOneWidget);
+  });
+
+  testWidgets('quick add puts a common ingredient on the list', (tester) async {
+    await _pumpScreen(tester);
+    expect(find.widgetWithText(ActionChip, 'Eggs'), findsOneWidget);
+
+    await _tap(tester, find.widgetWithText(ActionChip, 'Eggs'));
+
+    expect(_chip('Eggs'), findsOneWidget);
+    expect(find.widgetWithText(ActionChip, 'Eggs'), findsNothing);
+    expect(_button(tester, 'Find recipes').onPressed, isNotNull);
+  });
+
+  testWidgets('clear empties the list and can be undone', (tester) async {
+    await _pumpScreen(tester);
+    await _type(tester, 'tomato, basil');
+
+    await _tap(tester, find.text('Clear'));
+    expect(_chip('Tomato'), findsNothing);
+    expect(find.text('Removed 2 ingredients'), findsOneWidget);
+
+    await _tap(tester, find.text('Undo'));
+    expect(_chip('Tomato'), findsOneWidget);
+    expect(_chip('Basil'), findsOneWidget);
   });
 }

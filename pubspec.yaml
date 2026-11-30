@@ -41,6 +41,8 @@ dependencies:
   # Auth + database backend (team Supabase project).
   supabase_flutter: ^2.18.3
   image_picker: ^1.2.4
+  # Remembers each user's ingredient list on the device.
+  shared_preferences: ^2.5.6
 
 dev_dependencies:
   flutter_test:
