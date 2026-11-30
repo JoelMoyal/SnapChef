@@ -102,16 +102,11 @@ Recommendations recommend({
   FoodPreferences? preferences,
   bool assumeStaples = true,
 }) {
-  final haveKeys = {
-    for (final ingredient in have) Ingredient.keyFor(ingredient.name),
-  }..remove('');
+  final haveKeys = _keys(have);
   final matches = <RecipeMatch>[];
   var hidden = 0;
   for (final recipe in recipes) {
-    final match = RecipeMatch(recipe, [
-      for (final line in recipe.ingredients)
-        _status(Ingredient.keyFor(line.name), haveKeys, assumeStaples),
-    ]);
+    final match = _match(recipe, haveKeys, assumeStaples);
     if (match.matchedCount == 0) continue;
     if (preferences != null && !suits(recipe, preferences)) {
       hidden++;
@@ -126,6 +121,26 @@ Recommendations recommend({
     preferencesApplied: preferences != null,
   );
 }
+
+/// Marks each ingredient of one [recipe] as had, a staple or missing.
+RecipeMatch matchRecipe(
+  RecipeCandidate recipe,
+  Iterable<Ingredient> have, {
+  bool assumeStaples = true,
+}) => _match(recipe, _keys(have), assumeStaples);
+
+Set<String> _keys(Iterable<Ingredient> have) =>
+    {for (final ingredient in have) Ingredient.keyFor(ingredient.name)}
+      ..remove('');
+
+RecipeMatch _match(
+  RecipeCandidate recipe,
+  Set<String> haveKeys,
+  bool assumeStaples,
+) => RecipeMatch(recipe, [
+  for (final line in recipe.ingredients)
+    _status(Ingredient.keyFor(line.name), haveKeys, assumeStaples),
+]);
 
 IngredientStatus _status(String key, Set<String> have, bool assumeStaples) {
   if (have.contains(key)) return IngredientStatus.have;
