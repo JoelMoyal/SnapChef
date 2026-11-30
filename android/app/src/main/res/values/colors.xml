@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Middle of the app icon's orange gradient (branding/generate.py). -->
+    <color name="splash_background">#F57326</color>
+</resources>

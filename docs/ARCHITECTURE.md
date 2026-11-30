@@ -88,6 +88,17 @@ trims and lowercases names, so "tomatoes" won't match "tomato" there. Move
 ranking to the database if the published catalog grows past a few thousand
 recipes.
 
+## Branding
+
+The logo and palette come from the SnapChef brand sheet. The palette is
+orange `#FF7A00`, light orange `#FFA24D`, green `#34C759` and background
+`#FAFAFA`, defined in `BrandColors` in `lib/src/theme.dart`.
+`branding/generate.py` draws the logo as vector shapes and writes every icon
+from them: the iOS and Android app icons (including Android's adaptive and
+themed icons), both launch screens, and the in-app logo
+(`assets/branding/snapchef_icon.png`). To change the logo, edit the script
+and run `python3 branding/generate.py`. Don't edit the PNGs by hand.
+
 ## Rules of thumb
 
 - UI depends on **interfaces**, never on a concrete data source. Swap the stub
