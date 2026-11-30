@@ -220,4 +220,26 @@ void main() {
     expect(_chip('Tomato'), findsOneWidget);
     expect(_chip('Basil'), findsOneWidget);
   });
+
+  testWidgets('while typing, the newest ingredient stays in view', (
+    tester,
+  ) async {
+    await _pumpScreen(tester);
+    // Focus the field, then bring up the keyboard: a phone screen 900 points
+    // tall with 300 covered.
+    await _tap(tester, find.widgetWithText(TextField, 'Add an ingredient'));
+    tester.view
+      ..physicalSize = const Size(1179, 2700)
+      ..viewInsets = const FakeViewPadding(bottom: 900);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+
+    for (final name in ['Eggs', 'Rice', 'Garlic']) {
+      await _type(tester, name);
+      final chip = tester.getRect(_chip(name));
+      final button = tester.getRect(find.text('Find recipes'));
+      expect(chip.top, greaterThanOrEqualTo(0), reason: name);
+      expect(chip.bottom, lessThanOrEqualTo(button.top), reason: name);
+    }
+  });
 }

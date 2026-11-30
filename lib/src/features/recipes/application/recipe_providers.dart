@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -60,7 +59,11 @@ final recipeAllergensProvider = FutureProvider.autoDispose((ref) async {
 String recipeError(Object error) {
   if (error is PostgrestException &&
       {'42P01', 'PGRST205'}.contains(error.code)) {
-    return 'Recipe storage is not set up yet. Ask the team to apply the reviewed recipe migrations.';
+    debugPrint(
+      'Recipe tables are missing. Apply the recipe migrations '
+      '(see docs/SETUP.md).',
+    );
+    return 'Recipes aren’t available yet. Please try again later.';
   }
   return 'Could not load or save the recipe. Check your connection and try again.';
 }

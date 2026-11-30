@@ -190,24 +190,18 @@ class _NewPasswordScreenState extends ConsumerState<NewPasswordScreen> {
           key: _formKey,
           child: Column(
             children: [
-              TextFormField(
+              PasswordField(
                 controller: _password,
-                obscureText: true,
-                decoration: InputDecoration(
-                  labelText: 'New password',
-                  helperText:
-                      'At least ${AuthValidation.minPasswordLength} characters',
-                ),
+                labelText: 'New password',
+                helperText:
+                    'At least ${AuthValidation.minPasswordLength} characters',
                 autofillHints: const [AutofillHints.newPassword],
                 validator: AuthValidation.newPassword,
               ),
               const SizedBox(height: 16),
-              TextFormField(
+              PasswordField(
                 controller: _confirm,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'Confirm new password',
-                ),
+                labelText: 'Confirm new password',
                 onFieldSubmitted: (_) => _save(),
                 validator: (v) =>
                     v != _password.text ? 'Passwords don’t match' : null,

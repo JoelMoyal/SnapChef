@@ -128,4 +128,58 @@ void main() {
     );
     expect(find.text('Confirm your allergen declaration.'), findsOneWidget);
   });
+
+  testWidgets('the editor waits for Save before showing errors', (
+    tester,
+  ) async {
+    await _pump(tester, _Recipes());
+    await tester.tap(find.text('Create'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Recipe title'),
+      'Soup',
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Required'), findsNothing);
+    expect(find.text('Confirm your allergen declaration.'), findsNothing);
+  });
+
+  testWidgets('leaving the editor with changes asks first', (tester) async {
+    await _pump(tester, _Recipes());
+    await tester.tap(find.text('Create'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Recipe title'),
+      'Soup',
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Discard changes?'), findsOneWidget);
+    await tester.tap(find.text('Keep editing'));
+    await tester.pumpAndSettle();
+    expect(find.text('Soup'), findsOneWidget);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    expect(find.text('Create recipe'), findsNothing);
+    expect(find.text('Private tomato supper'), findsOneWidget);
+  });
+
+  testWidgets('leaving an untouched editor does not ask', (tester) async {
+    await _pump(tester, _Recipes());
+    await tester.tap(find.text('Create'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Discard changes?'), findsNothing);
+    expect(find.text('Private tomato supper'), findsOneWidget);
+  });
 }

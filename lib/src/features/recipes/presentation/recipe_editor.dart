@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/widgets/confirm.dart';
 import '../../accounts/application/auth_providers.dart';
 import '../../ingredients/application/ingredient_providers.dart';
 import '../../ingredients/data/photo_picker.dart';
@@ -37,6 +38,23 @@ class _RecipeEditorState extends ConsumerState<RecipeEditor> {
   String? _meal, _cuisine, _savedId;
   bool _declared = false, _published = false, _busy = false;
   Photo? _photo;
+
+  /// Something changed since the editor opened or the last save.
+  bool _dirty = false;
+
+  /// Errors show after the first Save, not while the user is still filling
+  /// the form in.
+  bool _triedSave = false;
+
+  /// Applies a user's change and remembers that there is something to save.
+  void _edit(VoidCallback change) => setState(() {
+    change();
+    _dirty = true;
+  });
+
+  void _fieldChanged() {
+    if (!_dirty) setState(() => _dirty = true);
+  }
 
   @override
   void initState() {
@@ -84,7 +102,7 @@ class _RecipeEditorState extends ConsumerState<RecipeEditor> {
           photo.bytes.length > 5242880) {
         throw StateError('Choose a JPEG, PNG or WebP photo under 5 MB.');
       }
-      setState(() => _photo = photo);
+      _edit(() => _photo = photo);
     } catch (_) {
       if (mounted) {
         _message(
@@ -100,7 +118,11 @@ class _RecipeEditorState extends ConsumerState<RecipeEditor> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
   Future<void> _save() async {
-    if (_busy || !_form.currentState!.validate()) return;
+    if (_busy) return;
+    if (!_form.currentState!.validate()) {
+      setState(() => _triedSave = true);
+      return;
+    }
     final user = ref.read(authStateProvider).valueOrNull;
     if (user == null) {
       _message('Please log in again.');
@@ -162,324 +184,333 @@ class _RecipeEditorState extends ConsumerState<RecipeEditor> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(widget.recipe == null ? 'Create recipe' : 'Edit recipe'),
-    ),
-    body: ref
-        .watch(recipeOptionsProvider)
-        .when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) => Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(recipeError(e)),
-                TextButton(
-                  onPressed: () => ref.invalidate(recipeOptionsProvider),
-                  child: const Text('Retry'),
-                ),
-              ],
+  Widget build(BuildContext context) => UnsavedChangesGuard(
+    hasChanges: _dirty,
+    child: Scaffold(
+      appBar: AppBar(
+        title: Text(widget.recipe == null ? 'Create recipe' : 'Edit recipe'),
+      ),
+      body: ref
+          .watch(recipeOptionsProvider)
+          .when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (e, _) => Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(recipeError(e)),
+                  TextButton(
+                    onPressed: () => ref.invalidate(recipeOptionsProvider),
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
             ),
-          ),
-          data: (options) {
-            List<String> choices(String kind) => options
-                .where((o) => o['kind'] == kind)
-                .map((o) => o['value'] as String)
-                .toList();
-            Widget dropdown(
-              String label,
-              String? value,
-              List<String> values,
-              ValueChanged<String?> changed,
-            ) => DropdownButtonFormField<String>(
-              initialValue: values.contains(value) ? value : null,
-              decoration: InputDecoration(labelText: label),
-              isExpanded: true,
-              items: values
-                  .map((s) => DropdownMenuItem(value: s, child: Text(s)))
-                  .toList(),
-              validator: _required,
-              onChanged: changed,
-            );
-            return AbsorbPointer(
-              absorbing: _busy,
-              child: Form(
-                key: _form,
-                autovalidateMode: AutovalidateMode.onUserInteraction,
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      TextFormField(
-                        controller: _title,
-                        maxLength: 160,
-                        validator: _required,
-                        decoration: const InputDecoration(
-                          labelText: 'Recipe title',
+            data: (options) {
+              List<String> choices(String kind) => options
+                  .where((o) => o['kind'] == kind)
+                  .map((o) => o['value'] as String)
+                  .toList();
+              Widget dropdown(
+                String label,
+                String? value,
+                List<String> values,
+                ValueChanged<String?> changed,
+              ) => DropdownButtonFormField<String>(
+                initialValue: values.contains(value) ? value : null,
+                decoration: InputDecoration(labelText: label),
+                isExpanded: true,
+                items: values
+                    .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                    .toList(),
+                validator: _required,
+                onChanged: changed,
+              );
+              return AbsorbPointer(
+                absorbing: _busy,
+                child: Form(
+                  key: _form,
+                  autovalidateMode: _triedSave
+                      ? AutovalidateMode.onUserInteraction
+                      : AutovalidateMode.disabled,
+                  onChanged: _fieldChanged,
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        TextFormField(
+                          controller: _title,
+                          maxLength: 160,
+                          validator: _required,
+                          decoration: const InputDecoration(
+                            labelText: 'Recipe title',
+                          ),
                         ),
-                      ),
-                      dropdown(
-                        'Meal type',
-                        _meal,
-                        choices('meal'),
-                        (v) => setState(() => _meal = v),
-                      ),
-                      dropdown(
-                        'Cuisine',
-                        _cuisine,
-                        choices('cuisine'),
-                        (v) => setState(() => _cuisine = v),
-                      ),
-                      const SizedBox(height: 20),
-                      Text(
-                        'Ingredients',
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      for (final i in _ingredients)
-                        Card(
-                          key: ObjectKey(i),
-                          child: Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Column(
-                              children: [
-                                TextFormField(
-                                  controller: i.name,
-                                  maxLength: 120,
+                        dropdown(
+                          'Meal type',
+                          _meal,
+                          choices('meal'),
+                          (v) => _edit(() => _meal = v),
+                        ),
+                        dropdown(
+                          'Cuisine',
+                          _cuisine,
+                          choices('cuisine'),
+                          (v) => _edit(() => _cuisine = v),
+                        ),
+                        const SizedBox(height: 20),
+                        Text(
+                          'Ingredients',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                        for (final i in _ingredients)
+                          Card(
+                            key: ObjectKey(i),
+                            child: Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Column(
+                                children: [
+                                  TextFormField(
+                                    controller: i.name,
+                                    maxLength: 120,
+                                    validator: _required,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Ingredient name',
+                                    ),
+                                  ),
+                                  Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Expanded(
+                                        child: TextFormField(
+                                          controller: i.quantity,
+                                          keyboardType:
+                                              const TextInputType.numberWithOptions(
+                                                decimal: true,
+                                              ),
+                                          decoration: const InputDecoration(
+                                            labelText: 'Quantity',
+                                          ),
+                                          validator: (v) {
+                                            final n = num.tryParse(
+                                              v?.trim() ?? '',
+                                            );
+                                            return n == null ||
+                                                    !n.isFinite ||
+                                                    n <= 0
+                                                ? 'Enter a positive number'
+                                                : null;
+                                          },
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: dropdown(
+                                          'Unit',
+                                          i.unit,
+                                          choices('unit'),
+                                          (v) => _edit(() => i.unit = v),
+                                        ),
+                                      ),
+                                      IconButton(
+                                        tooltip: 'Remove ingredient',
+                                        onPressed: _ingredients.length == 1
+                                            ? null
+                                            : () {
+                                                _edit(
+                                                  () => _ingredients.remove(i),
+                                                );
+                                                // Dispose after the TextFields have detached from their controllers.
+                                                WidgetsBinding.instance
+                                                    .addPostFrameCallback(
+                                                      (_) => i.dispose(),
+                                                    );
+                                              },
+                                        icon: const Icon(
+                                          Icons.remove_circle_outline,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        TextButton.icon(
+                          onPressed: () => _edit(
+                            () => _ingredients.add(_IngredientFields()),
+                          ),
+                          icon: const Icon(Icons.add),
+                          label: const Text('Add ingredient'),
+                        ),
+                        Text(
+                          'Preparation',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                        for (final s in _steps)
+                          Row(
+                            key: ObjectKey(s),
+                            children: [
+                              Expanded(
+                                child: TextFormField(
+                                  controller: s,
+                                  maxLines: null,
                                   validator: _required,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Ingredient name',
+                                  decoration: InputDecoration(
+                                    labelText: 'Step ${_steps.indexOf(s) + 1}',
                                   ),
                                 ),
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Expanded(
-                                      child: TextFormField(
-                                        controller: i.quantity,
-                                        keyboardType:
-                                            const TextInputType.numberWithOptions(
-                                              decimal: true,
-                                            ),
-                                        decoration: const InputDecoration(
-                                          labelText: 'Quantity',
-                                        ),
-                                        validator: (v) {
-                                          final n = num.tryParse(
-                                            v?.trim() ?? '',
-                                          );
-                                          return n == null ||
-                                                  !n.isFinite ||
-                                                  n <= 0
-                                              ? 'Enter a positive number'
-                                              : null;
-                                        },
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: dropdown(
-                                        'Unit',
-                                        i.unit,
-                                        choices('unit'),
-                                        (v) => setState(() => i.unit = v),
-                                      ),
-                                    ),
-                                    IconButton(
-                                      tooltip: 'Remove ingredient',
-                                      onPressed: _ingredients.length == 1
-                                          ? null
-                                          : () {
-                                              setState(
-                                                () => _ingredients.remove(i),
-                                              );
-                                              // Dispose after the TextFields have detached from their controllers.
-                                              WidgetsBinding.instance
-                                                  .addPostFrameCallback(
-                                                    (_) => i.dispose(),
-                                                  );
-                                            },
-                                      icon: const Icon(
-                                        Icons.remove_circle_outline,
-                                      ),
-                                    ),
-                                  ],
+                              ),
+                              IconButton(
+                                tooltip: 'Remove step',
+                                onPressed: _steps.length == 1
+                                    ? null
+                                    : () {
+                                        _edit(() => _steps.remove(s));
+                                        WidgetsBinding.instance
+                                            .addPostFrameCallback(
+                                              (_) => s.dispose(),
+                                            );
+                                      },
+                                icon: const Icon(Icons.remove_circle_outline),
+                              ),
+                            ],
+                          ),
+                        TextButton.icon(
+                          onPressed: () =>
+                              _edit(() => _steps.add(TextEditingController())),
+                          icon: const Icon(Icons.add),
+                          label: const Text('Add step'),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Allergens contained',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                        Wrap(
+                          spacing: 8,
+                          children: choices('allergen')
+                              .map(
+                                (s) => FilterChip(
+                                  label: Text(s),
+                                  selected: _allergens.contains(s),
+                                  onSelected: (v) => _edit(() {
+                                    v
+                                        ? _allergens.add(s)
+                                        : _allergens.remove(s);
+                                    _declared = false;
+                                  }),
                                 ),
-                              ],
-                            ),
+                              )
+                              .toList(),
+                        ),
+                        FormField<bool>(
+                          validator: (_) => _declared
+                              ? null
+                              : 'Confirm your allergen declaration.',
+                          builder: (field) => Column(
+                            children: [
+                              CheckboxListTile(
+                                contentPadding: EdgeInsets.zero,
+                                value: _declared,
+                                title: Text(
+                                  _allergens.isEmpty
+                                      ? 'I confirm this recipe contains none of the listed allergens'
+                                      : 'I confirm the selected allergens',
+                                ),
+                                onChanged: (v) {
+                                  _edit(() => _declared = v ?? false);
+                                  field.didChange(v);
+                                },
+                              ),
+                              if (field.hasError)
+                                Text(
+                                  field.errorText!,
+                                  style: TextStyle(
+                                    color: Theme.of(context).colorScheme.error,
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
-                      TextButton.icon(
-                        onPressed: () => setState(
-                          () => _ingredients.add(_IngredientFields()),
-                        ),
-                        icon: const Icon(Icons.add),
-                        label: const Text('Add ingredient'),
-                      ),
-                      Text(
-                        'Preparation',
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      for (final s in _steps)
-                        Row(
-                          key: ObjectKey(s),
-                          children: [
-                            Expanded(
-                              child: TextFormField(
-                                controller: s,
-                                maxLines: null,
-                                validator: _required,
-                                decoration: InputDecoration(
-                                  labelText: 'Step ${_steps.indexOf(s) + 1}',
-                                ),
-                              ),
-                            ),
-                            IconButton(
-                              tooltip: 'Remove step',
-                              onPressed: _steps.length == 1
-                                  ? null
-                                  : () {
-                                      setState(() => _steps.remove(s));
-                                      WidgetsBinding.instance
-                                          .addPostFrameCallback(
-                                            (_) => s.dispose(),
-                                          );
-                                    },
-                              icon: const Icon(Icons.remove_circle_outline),
-                            ),
-                          ],
-                        ),
-                      TextButton.icon(
-                        onPressed: () =>
-                            setState(() => _steps.add(TextEditingController())),
-                        icon: const Icon(Icons.add),
-                        label: const Text('Add step'),
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Allergens contained',
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      Wrap(
-                        spacing: 8,
-                        children: choices('allergen')
-                            .map(
-                              (s) => FilterChip(
-                                label: Text(s),
-                                selected: _allergens.contains(s),
-                                onSelected: (v) => setState(() {
-                                  v ? _allergens.add(s) : _allergens.remove(s);
-                                  _declared = false;
-                                }),
-                              ),
-                            )
-                            .toList(),
-                      ),
-                      FormField<bool>(
-                        validator: (_) => _declared
-                            ? null
-                            : 'Confirm your allergen declaration.',
-                        builder: (field) => Column(
-                          children: [
-                            CheckboxListTile(
-                              contentPadding: EdgeInsets.zero,
-                              value: _declared,
-                              title: Text(
-                                _allergens.isEmpty
-                                    ? 'I confirm this recipe contains none of the listed allergens'
-                                    : 'I confirm the selected allergens',
-                              ),
-                              onChanged: (v) {
-                                setState(() => _declared = v ?? false);
-                                field.didChange(v);
-                              },
-                            ),
-                            if (field.hasError)
-                              Text(
-                                field.errorText!,
-                                style: TextStyle(
-                                  color: Theme.of(context).colorScheme.error,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                      const Text(
-                        'Declarations do not guarantee allergen-free meals. Check ingredients and cross-contact information.',
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Dietary tags',
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      Wrap(
-                        spacing: 8,
-                        children: choices('dietary')
-                            .map(
-                              (s) => FilterChip(
-                                label: Text(s),
-                                selected: _dietary.contains(s),
-                                onSelected: (v) => setState(() {
-                                  v ? _dietary.add(s) : _dietary.remove(s);
-                                }),
-                              ),
-                            )
-                            .toList(),
-                      ),
-                      const SizedBox(height: 16),
-                      if (_photo != null)
-                        Image.memory(
-                          _photo!.bytes,
-                          height: 150,
-                          fit: BoxFit.cover,
-                        ),
-                      if (_photo == null &&
-                          widget.recipe?['photo_path'] != null)
                         const Text(
-                          'Existing photo will be kept unless replaced.',
+                          'Declarations do not guarantee allergen-free meals. Check ingredients and cross-contact information.',
                         ),
-                      Wrap(
-                        spacing: 8,
-                        children: [
-                          OutlinedButton.icon(
-                            onPressed: () => _pick(PhotoSource.gallery),
-                            icon: const Icon(Icons.photo_library_outlined),
-                            label: const Text('Choose photo'),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Dietary tags',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                        Wrap(
+                          spacing: 8,
+                          children: choices('dietary')
+                              .map(
+                                (s) => FilterChip(
+                                  label: Text(s),
+                                  selected: _dietary.contains(s),
+                                  onSelected: (v) => _edit(() {
+                                    v ? _dietary.add(s) : _dietary.remove(s);
+                                  }),
+                                ),
+                              )
+                              .toList(),
+                        ),
+                        const SizedBox(height: 16),
+                        if (_photo != null)
+                          Image.memory(
+                            _photo!.bytes,
+                            height: 150,
+                            fit: BoxFit.cover,
                           ),
-                          OutlinedButton.icon(
-                            onPressed: () => _pick(PhotoSource.camera),
-                            icon: const Icon(Icons.camera_alt_outlined),
-                            label: const Text('Take photo'),
+                        if (_photo == null &&
+                            widget.recipe?['photo_path'] != null)
+                          const Text(
+                            'Existing photo will be kept unless replaced.',
                           ),
-                          if (_photo != null)
-                            TextButton(
-                              onPressed: () => setState(() => _photo = null),
-                              child: const Text('Cancel new photo'),
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: () => _pick(PhotoSource.gallery),
+                              icon: const Icon(Icons.photo_library_outlined),
+                              label: const Text('Choose photo'),
                             ),
-                        ],
-                      ),
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text('Publish to community'),
-                        subtitle: Text(
-                          _published
-                              ? 'Other signed-in users can see and save this recipe.'
-                              : 'Only you can read this recipe.',
+                            OutlinedButton.icon(
+                              onPressed: () => _pick(PhotoSource.camera),
+                              icon: const Icon(Icons.camera_alt_outlined),
+                              label: const Text('Take photo'),
+                            ),
+                            if (_photo != null)
+                              TextButton(
+                                onPressed: () => _edit(() => _photo = null),
+                                child: const Text('Cancel new photo'),
+                              ),
+                          ],
                         ),
-                        value: _published,
-                        onChanged: (v) => setState(() => _published = v),
-                      ),
-                      FilledButton(
-                        onPressed: _busy ? null : _save,
-                        child: Text(_busy ? 'Saving…' : 'Save recipe'),
-                      ),
-                    ],
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Publish to community'),
+                          subtitle: Text(
+                            _published
+                                ? 'Other signed-in users can see and save this recipe.'
+                                : 'Only you can read this recipe.',
+                          ),
+                          value: _published,
+                          onChanged: (v) => _edit(() => _published = v),
+                        ),
+                        FilledButton(
+                          onPressed: _busy ? null : _save,
+                          child: Text(_busy ? 'Saving…' : 'Save recipe'),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            );
-          },
-        ),
+              );
+            },
+          ),
+    ),
   );
 }

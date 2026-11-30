@@ -48,6 +48,17 @@ class RecipeMatch {
   /// Names of the ingredients to buy, in recipe order, without repeats.
   List<String> get missing => _distinct(IngredientStatus.missing);
 
+  /// Whether the user has the recipe's main ingredient: the first one that
+  /// isn't a pantry staple. Recipes list it first ("potatoes" for potato
+  /// pancakes). True when the recipe is all staples.
+  bool get hasMainIngredient {
+    for (final (i, line) in recipe.ingredients.indexed) {
+      if (_stapleKeys.contains(Ingredient.keyFor(line.name))) continue;
+      return statuses[i] == IngredientStatus.have;
+    }
+    return true;
+  }
+
   List<String> _distinct(IngredientStatus status) {
     final seen = <String>{};
     return [
@@ -66,7 +77,8 @@ class Recommendations {
     required this.preferencesApplied,
   });
 
-  /// Best first: fewest missing ingredients, then most matched.
+  /// Best first: recipes with their main ingredient on the list, then fewest
+  /// missing ingredients, then most matched.
   final List<RecipeMatch> matches;
 
   /// Recipes that use the user's ingredients but were left out for their
@@ -82,7 +94,8 @@ class Recommendations {
 /// A recipe needs at least one ingredient from [have]. Recipes that don't fit
 /// [preferences] are left out; pass null when they couldn't be loaded. Names
 /// are compared with [Ingredient.keyFor], so "Tomatoes" covers "tomato".
-/// Order is deterministic: fewest missing, most matched, then title.
+/// Order is deterministic: main ingredient on the list, fewest missing, most
+/// matched, then title.
 Recommendations recommend({
   required Iterable<RecipeCandidate> recipes,
   required Iterable<Ingredient> have,
@@ -121,6 +134,9 @@ IngredientStatus _status(String key, Set<String> have, bool assumeStaples) {
 }
 
 int _bestFirst(RecipeMatch a, RecipeMatch b) {
+  if (a.hasMainIngredient != b.hasMainIngredient) {
+    return a.hasMainIngredient ? -1 : 1;
+  }
   var order = a.missingCount.compareTo(b.missingCount);
   if (order != 0) return order;
   order = b.matchedCount.compareTo(a.matchedCount);

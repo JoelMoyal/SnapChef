@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/models/food_preferences.dart';
+import '../../../core/widgets/confirm.dart';
 import '../application/profile_providers.dart';
 import '../data/profile_repository.dart';
 
@@ -27,16 +29,43 @@ class _PreferencesScreenState extends ConsumerState<PreferencesScreen> {
   bool _saving = false;
   String? _loadError;
 
+  /// What's saved on the server, to tell whether anything changed.
+  FoodPreferences? _saved;
+
   @override
   void initState() {
     super.initState();
+    _other.addListener(_otherChanged);
     _load();
   }
 
   @override
   void dispose() {
+    _other.removeListener(_otherChanged);
     _other.dispose();
     super.dispose();
+  }
+
+  // Rebuilds so the discard-changes guard sees typed text.
+  void _otherChanged() => setState(() {});
+
+  FoodPreferences get _current => FoodPreferences(
+    dietary: {..._dietary},
+    mealTypes: {..._meals},
+    cuisines: {..._cuisines},
+    allergens: {..._allergens},
+    otherAllergens: _other.text,
+  );
+
+  bool get _hasChanges {
+    final saved = _saved;
+    if (saved == null) return false;
+    final current = _current;
+    return !setEquals(saved.dietary, current.dietary) ||
+        !setEquals(saved.mealTypes, current.mealTypes) ||
+        !setEquals(saved.cuisines, current.cuisines) ||
+        !setEquals(saved.allergens, current.allergens) ||
+        saved.otherAllergens.trim() != current.otherAllergens.trim();
   }
 
   Future<void> _load() async {
@@ -61,6 +90,7 @@ class _PreferencesScreenState extends ConsumerState<PreferencesScreen> {
           ..clear()
           ..addAll(prefs.allergens);
         _other.text = prefs.otherAllergens;
+        _saved = _current;
       });
     } on ProfileException catch (e) {
       if (mounted) setState(() => _loadError = e.message);
@@ -73,18 +103,10 @@ class _PreferencesScreenState extends ConsumerState<PreferencesScreen> {
     FocusScope.of(context).unfocus();
     setState(() => _saving = true);
     final messenger = ScaffoldMessenger.of(context);
+    final preferences = _current;
     try {
-      await ref
-          .read(profileRepositoryProvider)
-          .savePreferences(
-            FoodPreferences(
-              dietary: {..._dietary},
-              mealTypes: {..._meals},
-              cuisines: {..._cuisines},
-              allergens: {..._allergens},
-              otherAllergens: _other.text,
-            ),
-          );
+      await ref.read(profileRepositoryProvider).savePreferences(preferences);
+      if (mounted) setState(() => _saved = preferences);
       messenger.showSnackBar(
         const SnackBar(content: Text('Your preferences have been saved.')),
       );
@@ -97,13 +119,16 @@ class _PreferencesScreenState extends ConsumerState<PreferencesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Your food preferences')),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _loadError != null
-          ? _LoadError(message: _loadError!, onRetry: _load)
-          : _form(context),
+    return UnsavedChangesGuard(
+      hasChanges: _hasChanges,
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Your food preferences')),
+        body: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : _loadError != null
+            ? _LoadError(message: _loadError!, onRetry: _load)
+            : _form(context),
+      ),
     );
   }
 
