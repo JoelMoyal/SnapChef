@@ -401,10 +401,10 @@ class RecipeThumbnail extends ConsumerWidget {
     final placeholder = Container(
       width: size,
       height: size,
-      color: colors.primaryContainer,
+      color: colors.primary.withValues(alpha: 0.14),
       child: Icon(
         iconFor(mealType),
-        color: colors.onPrimaryContainer,
+        color: BrandColors.orangeText,
         size: size * 0.5,
       ),
     );

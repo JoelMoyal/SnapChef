@@ -161,12 +161,16 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             children: [
               FilterChip(
-                label: Text(_cuisine ?? 'Cuisine'),
+                label: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(_cuisine ?? 'Cuisine'),
+                    const Icon(Icons.arrow_drop_down, size: 18),
+                  ],
+                ),
                 selected: _cuisine != null,
                 showCheckmark: false,
-                avatar: const Icon(Icons.public, size: 18),
-                deleteIcon: const Icon(Icons.arrow_drop_down),
-                onDeleted: () => _pickCuisine(choices('cuisine')),
+                tooltip: 'Choose a cuisine',
                 onSelected: (_) => _pickCuisine(choices('cuisine')),
               ),
               for (final meal in choices('meal')) ...[
