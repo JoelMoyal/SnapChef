@@ -88,10 +88,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       AuthValidation.required(v, 'Enter your email'),
                 ),
                 const SizedBox(height: 16),
-                TextFormField(
+                PasswordField(
                   controller: _password,
-                  decoration: const InputDecoration(labelText: 'Password'),
-                  obscureText: true,
+                  labelText: 'Password',
                   autofillHints: const [AutofillHints.password],
                   textInputAction: TextInputAction.done,
                   onFieldSubmitted: (_) => _submit(),

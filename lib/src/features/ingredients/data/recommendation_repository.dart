@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// One ingredient line of a recipe, e.g. 400 g chickpeas.
@@ -121,9 +122,12 @@ class SupabaseRecommendationRepository implements RecommendationRepository {
       return [for (final row in rows) RecipeCandidate.fromRow(row)];
     } on PostgrestException catch (error) {
       if (error.code == '42P01' || error.code == 'PGRST205') {
+        debugPrint(
+          'The recipes table is missing. Apply the recipe migrations '
+          '(see docs/SETUP.md).',
+        );
         throw const RecommendationException(
-          'Recipes aren’t set up yet. Apply the recipe migrations '
-          '(see docs/SETUP.md), then try again.',
+          'Recipes aren’t available yet. Please try again later.',
         );
       }
       throw const RecommendationException(
