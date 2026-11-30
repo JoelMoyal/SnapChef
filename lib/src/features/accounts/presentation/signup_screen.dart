@@ -180,15 +180,12 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                   validator: AuthValidation.email,
                 ),
                 const SizedBox(height: 16),
-                TextFormField(
+                PasswordField(
                   controller: _password,
-                  decoration: InputDecoration(
-                    labelText: 'Password',
-                    helperText:
-                        'At least ${AuthValidation.minPasswordLength} characters',
-                    errorText: _passwordError,
-                  ),
-                  obscureText: true,
+                  labelText: 'Password',
+                  helperText:
+                      'At least ${AuthValidation.minPasswordLength} characters',
+                  errorText: _passwordError,
                   autofillHints: const [AutofillHints.newPassword],
                   textInputAction: TextInputAction.done,
                   onFieldSubmitted: (_) => _submit(),
