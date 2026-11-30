@@ -6,9 +6,11 @@ import {
   type Detector,
   ProviderError,
 } from "./gemini.ts";
+import { type SessionCheck, supabaseSessionCheck } from "./auth.ts";
 import { createHandler, maxImageBytes } from "./handler.ts";
 
 const photo = btoa("fake image bytes");
+const signedIn: SessionCheck = () => Promise.resolve(true);
 
 function post(body: unknown): Request {
   return new Request("http://localhost/detect-ingredients", {
@@ -18,8 +20,12 @@ function post(body: unknown): Request {
   });
 }
 
-async function call(detect: Detector | null, req: Request) {
-  const res = await createHandler(detect)(req);
+async function call(
+  detect: Detector | null,
+  req: Request,
+  isSignedIn = signedIn,
+) {
+  const res = await createHandler(detect, isSignedIn)(req);
   return { status: res.status, body: await res.json() };
 }
 
@@ -92,6 +98,60 @@ Deno.test("rejects bad requests before calling the provider", async () => {
     assert.equal(res.status, status, error);
     assert.equal(res.body.error, error);
   }
+});
+
+Deno.test("rejects callers who aren't signed in", async () => {
+  const unreachable: Detector = () => {
+    throw new Error("provider should not be called");
+  };
+  const res = await call(
+    unreachable,
+    post({ image: photo, mimeType: "image/jpeg" }),
+    () => Promise.resolve(false),
+  );
+  assert.equal(res.status, 401);
+  assert.equal(res.body.error, "unauthorized");
+});
+
+Deno.test("the session check asks Supabase Auth about the token", async () => {
+  const sent: { url: string; headers: Headers }[] = [];
+  const auth = (status: number, body: unknown) =>
+    supabaseSessionCheck(
+      "https://project.supabase.co",
+      "sb_publishable_test",
+      (url: string | URL | Request, init?: RequestInit) => {
+        sent.push({ url: String(url), headers: new Headers(init?.headers) });
+        return Promise.resolve(Response.json(body, { status }));
+      },
+    );
+  const withToken = (token?: string) =>
+    new Request("http://localhost/", {
+      method: "POST",
+      headers: token ? { authorization: `Bearer ${token}` } : {},
+    });
+
+  assert.equal(await auth(200, { id: "user-1" })(withToken("jwt")), true);
+  assert.equal(sent[0].url, "https://project.supabase.co/auth/v1/user");
+  assert.equal(sent[0].headers.get("authorization"), "Bearer jwt");
+  assert.equal(sent[0].headers.get("apikey"), "sb_publishable_test");
+
+  // An anonymous token has no user behind it.
+  assert.equal(
+    await auth(403, { msg: "missing sub" })(withToken("anon")),
+    false,
+  );
+  assert.equal(await auth(200, {})(withToken("odd")), false);
+
+  sent.length = 0;
+  assert.equal(await auth(200, { id: "user-1" })(withToken()), false);
+  assert.equal(sent.length, 0);
+
+  const offline = supabaseSessionCheck(
+    "https://project.supabase.co",
+    "key",
+    () => Promise.reject(new TypeError("network")),
+  );
+  assert.equal(await offline(withToken("jwt")), false);
 });
 
 Deno.test("reports a missing API key", async () => {
