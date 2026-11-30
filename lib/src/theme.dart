@@ -1,3 +1,5 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 /// SnapChef brand palette, from the brand sheet.
@@ -8,7 +10,7 @@ abstract final class BrandColors {
   /// Lighter orange for highlights and containers.
   static const lightOrange = Color(0xFFFFA24D);
 
-  /// Leaf green, for success and accents.
+  /// Leaf green, for success and accents. Also iOS's system green.
   static const green = Color(0xFF34C759);
 
   /// App background.
@@ -20,47 +22,151 @@ abstract final class BrandColors {
   /// Orange for text links and outlined buttons. The main orange is too light
   /// to read as text on the background, so this is the same hue, darker.
   static const orangeText = Color(0xFFB85000);
+
+  /// iOS's fill for text fields and other controls on a light background.
+  static const iosFill = Color(0x1F767680);
+
+  /// iOS's hairline separator color.
+  static const iosSeparator = Color(0x4A3C3C43);
 }
 
-final _scheme =
-    ColorScheme.fromSeed(
-      seedColor: BrandColors.orange,
-      dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
-    ).copyWith(
-      primary: BrandColors.orange,
-      onPrimary: Colors.white,
-      secondary: BrandColors.lightOrange,
-      onSecondary: BrandColors.ink,
-      tertiary: BrandColors.green,
-      onTertiary: Colors.white,
-      surface: BrandColors.background,
-      onSurface: BrandColors.ink,
-    );
+/// Whether [platform] gets iOS-style controls and layout.
+bool isCupertino(TargetPlatform platform) =>
+    platform == TargetPlatform.iOS || platform == TargetPlatform.macOS;
 
-final _textButtonStyle = ButtonStyle(
-  foregroundColor: WidgetStateProperty.resolveWith(
-    (states) =>
-        states.contains(WidgetState.disabled) ? null : BrandColors.orangeText,
-  ),
-);
+/// The app theme for the current platform.
+ThemeData get snapChefTheme => buildSnapChefTheme(defaultTargetPlatform);
 
-/// Shared app theme. Keep visual choices here so every screen looks consistent.
-final ThemeData snapChefTheme = ThemeData(
-  useMaterial3: true,
-  colorScheme: _scheme,
-  scaffoldBackgroundColor: BrandColors.background,
-  appBarTheme: const AppBarTheme(
-    backgroundColor: BrandColors.background,
-    foregroundColor: BrandColors.ink,
-  ),
-  textButtonTheme: TextButtonThemeData(style: _textButtonStyle),
-  outlinedButtonTheme: OutlinedButtonThemeData(
-    style: _textButtonStyle.copyWith(
-      side: WidgetStateProperty.resolveWith(
-        (states) => states.contains(WidgetState.disabled)
-            ? null
-            : const BorderSide(color: BrandColors.orange),
+/// Brand colors on both platforms. On iOS the shapes follow Apple's Human
+/// Interface Guidelines: rounded-rectangle buttons, filled text fields,
+/// flat grouped cards and a flat navigation bar.
+ThemeData buildSnapChefTheme(TargetPlatform platform) {
+  final ios = isCupertino(platform);
+  final scheme =
+      ColorScheme.fromSeed(
+        seedColor: BrandColors.orange,
+        dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
+      ).copyWith(
+        primary: BrandColors.orange,
+        onPrimary: Colors.white,
+        secondary: BrandColors.lightOrange,
+        onSecondary: BrandColors.ink,
+        tertiary: BrandColors.green,
+        onTertiary: Colors.white,
+        surface: BrandColors.background,
+        onSurface: BrandColors.ink,
+      );
+
+  WidgetStateProperty<T?> enabledOnly<T>(T value) =>
+      WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.disabled) ? null : value,
+      );
+
+  final OutlinedBorder? buttonShape = ios
+      ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))
+      : null;
+  final buttonLabel = ios
+      ? const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)
+      : null;
+  final linkStyle = ButtonStyle(
+    foregroundColor: enabledOnly(BrandColors.orangeText),
+    shape: WidgetStatePropertyAll(buttonShape),
+    textStyle: WidgetStatePropertyAll(buttonLabel),
+  );
+
+  return ThemeData(
+    useMaterial3: true,
+    platform: platform,
+    colorScheme: scheme,
+    scaffoldBackgroundColor: BrandColors.background,
+    cupertinoOverrideTheme: const CupertinoThemeData(
+      primaryColor: BrandColors.orange,
+      scaffoldBackgroundColor: BrandColors.background,
+    ),
+    appBarTheme: AppBarTheme(
+      backgroundColor: BrandColors.background,
+      foregroundColor: BrandColors.ink,
+      surfaceTintColor: Colors.transparent,
+      scrolledUnderElevation: ios ? 0 : null,
+      centerTitle: ios ? true : null,
+      titleTextStyle: ios
+          ? const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w600,
+              color: BrandColors.ink,
+            )
+          : null,
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: ButtonStyle(
+        shape: WidgetStatePropertyAll(buttonShape),
+        textStyle: WidgetStatePropertyAll(buttonLabel),
+        minimumSize: ios ? const WidgetStatePropertyAll(Size(64, 50)) : null,
       ),
     ),
-  ),
-);
+    textButtonTheme: TextButtonThemeData(style: linkStyle),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: linkStyle.copyWith(
+        side: enabledOnly(const BorderSide(color: BrandColors.orange)),
+        minimumSize: ios ? const WidgetStatePropertyAll(Size(64, 50)) : null,
+      ),
+    ),
+    inputDecorationTheme: ios
+        ? InputDecorationTheme(
+            filled: true,
+            fillColor: BrandColors.iosFill,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 14,
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: BorderSide.none,
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: BorderSide.none,
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(
+                color: BrandColors.orange,
+                width: 1.5,
+              ),
+            ),
+          )
+        : null,
+    cardTheme: ios
+        ? CardThemeData(
+            color: Colors.white,
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          )
+        : null,
+    chipTheme: ios
+        ? ChipThemeData(
+            backgroundColor: BrandColors.iosFill,
+            side: BorderSide.none,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
+          )
+        : null,
+    dialogTheme: ios
+        ? DialogThemeData(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          )
+        : null,
+    dividerTheme: ios
+        ? const DividerThemeData(
+            color: BrandColors.iosSeparator,
+            thickness: 0.5,
+            space: 0.5,
+          )
+        : null,
+  );
+}

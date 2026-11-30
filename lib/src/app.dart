@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import 'features/accounts/presentation/accounts_screen.dart';
@@ -22,7 +23,7 @@ class SnapChefApp extends StatelessWidget {
 }
 
 /// The main navigation shell: one tab per workstream so the three teams can
-/// build their areas independently.
+/// build their areas independently. iPhones get the native iOS tab bar.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
 
@@ -39,34 +40,64 @@ class _HomeShellState extends State<HomeShell> {
     AccountsScreen(),
   ];
 
-  static const List<String> _titles = ['Ingredients', 'Recipes', 'Account'];
+  static const _tabs = [
+    (
+      label: 'Ingredients',
+      icon: Icons.camera_alt_outlined,
+      selectedIcon: Icons.camera_alt,
+      iosIcon: CupertinoIcons.camera,
+      iosSelectedIcon: CupertinoIcons.camera_fill,
+    ),
+    (
+      label: 'Recipes',
+      icon: Icons.restaurant_menu_outlined,
+      selectedIcon: Icons.restaurant_menu,
+      iosIcon: CupertinoIcons.book,
+      iosSelectedIcon: CupertinoIcons.book_fill,
+    ),
+    (
+      label: 'Account',
+      icon: Icons.person_outline,
+      selectedIcon: Icons.person,
+      iosIcon: CupertinoIcons.person_crop_circle,
+      iosSelectedIcon: CupertinoIcons.person_crop_circle_fill,
+    ),
+  ];
+
+  void _select(int index) => setState(() => _index = index);
 
   @override
   Widget build(BuildContext context) {
+    final ios = isCupertino(Theme.of(context).platform);
     return Scaffold(
-      appBar: AppBar(title: Text('SnapChef · ${_titles[_index]}')),
+      appBar: AppBar(title: Text(_tabs[_index].label)),
       body: _screens[_index],
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.camera_alt_outlined),
-            selectedIcon: Icon(Icons.camera_alt),
-            label: 'Ingredients',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.restaurant_menu_outlined),
-            selectedIcon: Icon(Icons.restaurant_menu),
-            label: 'Recipes',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person),
-            label: 'Account',
-          ),
-        ],
-      ),
+      bottomNavigationBar: ios
+          ? CupertinoTabBar(
+              currentIndex: _index,
+              onTap: _select,
+              activeColor: BrandColors.orange,
+              items: [
+                for (final tab in _tabs)
+                  BottomNavigationBarItem(
+                    icon: Icon(tab.iosIcon),
+                    activeIcon: Icon(tab.iosSelectedIcon),
+                    label: tab.label,
+                  ),
+              ],
+            )
+          : NavigationBar(
+              selectedIndex: _index,
+              onDestinationSelected: _select,
+              destinations: [
+                for (final tab in _tabs)
+                  NavigationDestination(
+                    icon: Icon(tab.icon),
+                    selectedIcon: Icon(tab.selectedIcon),
+                    label: tab.label,
+                  ),
+              ],
+            ),
     );
   }
 }
