@@ -4,7 +4,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../recipes/recipe_repository.dart';
 import '../../accounts/application/auth_providers.dart';
-import '../../accounts/application/profile_providers.dart';
 
 export '../../../../recipes/recipe_repository.dart'
     show RecipeDraft, RecipeIngredient, RecipeDataSource;
@@ -16,27 +15,68 @@ final recipeRepositoryProvider = Provider<RecipeDataSource>((ref) {
 final recipeOptionsProvider = FutureProvider.autoDispose(
   (ref) => ref.watch(recipeRepositoryProvider).options(),
 );
-typedef RecipeQuery = ({String list, String? meal, String? cuisine, int page});
+
+/// The four lists on the Recipes tab.
+enum RecipeList {
+  mine('Mine'),
+  saved('Saved'),
+  community('Community'),
+  catalog('Catalog');
+
+  const RecipeList(this.label);
+
+  final String label;
+}
+
+/// Rows per page of a recipe list.
+const recipePageSize = 30;
+
+/// One page of one list, narrowed by meal type, cuisine and a title search.
+typedef RecipeQuery = ({
+  RecipeList list,
+  String? meal,
+  String? cuisine,
+  String? search,
+  int page,
+});
+
 final recipeListProvider = FutureProvider.autoDispose
     .family<List<Map<String, dynamic>>, RecipeQuery>((ref, query) async {
       final repo = ref.watch(recipeRepositoryProvider);
-      final offset = query.page * 30;
+      final offset = query.page * recipePageSize;
+      final (meal, cuisine, search) = (query.meal, query.cuisine, query.search);
       switch (query.list) {
-        case 'Community':
+        case RecipeList.community:
           return repo.community(
-            mealType: query.meal,
-            cuisine: query.cuisine,
+            mealType: meal,
+            cuisine: cuisine,
+            search: search,
             offset: offset,
           );
-        case 'Saved':
-          final rows = await repo.saved(offset: offset);
+        case RecipeList.saved:
+          final rows = await repo.saved(
+            mealType: meal,
+            cuisine: cuisine,
+            search: search,
+            offset: offset,
+          );
           return rows
               .map((r) => Map<String, dynamic>.from(r['recipes'] as Map))
               .toList();
-        case 'Catalog':
-          return repo.catalog(offset: offset);
-        default:
-          return repo.mine(offset: offset);
+        case RecipeList.catalog:
+          return repo.catalog(
+            mealType: meal,
+            cuisine: cuisine,
+            search: search,
+            offset: offset,
+          );
+        case RecipeList.mine:
+          return repo.mine(
+            mealType: meal,
+            cuisine: cuisine,
+            search: search,
+            offset: offset,
+          );
       }
     });
 final recipeDetailProvider = FutureProvider.autoDispose
@@ -50,12 +90,6 @@ final recipePhotoProvider = FutureProvider.autoDispose
     .family<Uint8List, String>(
       (ref, path) => ref.watch(recipeRepositoryProvider).downloadPhoto(path),
     );
-final recipeAllergensProvider = FutureProvider.autoDispose((ref) async {
-  ref.watch(authStateProvider);
-  return (await ref.watch(profileRepositoryProvider).loadPreferences())
-      .allergens;
-});
-
 String recipeError(Object error) {
   if (error is PostgrestException &&
       {'42P01', 'PGRST205'}.contains(error.code)) {

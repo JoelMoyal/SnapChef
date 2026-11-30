@@ -201,11 +201,17 @@ void main() {
     expect(find.text('Declared allergens: None'), findsOneWidget);
     expect(find.text('You have'), findsOneWidget);
     expect(find.text('Missing'), findsNWidgets(3));
-    expect(find.text('Cook everything together.'), findsOneWidget);
 
     await _tap(tester, find.text('Copy shopping list'));
     expect(clipboard, ['flour\nmilk\nbutter']);
     expect(find.text('Shopping list copied'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('Cook everything together.'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('Cook everything together.'), findsOneWidget);
   });
 
   testWidgets('a recommended recipe can be saved', (tester) async {
