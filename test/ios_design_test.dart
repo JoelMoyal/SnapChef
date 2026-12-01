@@ -74,6 +74,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('Pantry staples'));
+    await tester.pumpAndSettle();
     expect(find.byType(CupertinoSwitch), findsOneWidget);
     expect(find.text('You have everything'), findsOneWidget);
 
@@ -94,17 +96,19 @@ void main() {
         ],
       ),
     );
+    await tester.tap(find.text('Type ingredients'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'tomato');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(InputChip, 'Tomato'));
+    await tester.tap(find.widgetWithText(ListTile, 'Tomato'));
     await tester.pumpAndSettle();
     expect(find.byType(CupertinoAlertDialog), findsOneWidget);
 
     await tester.enterText(find.byType(CupertinoTextField), 'Cherry tomato');
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(InputChip, 'Cherry tomato'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'Cherry tomato'), findsOneWidget);
   }, variant: _iOS);
 }

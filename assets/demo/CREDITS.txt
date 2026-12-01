@@ -1,0 +1,26 @@
+Illustrative dish photographs for the local design preview only.
+Production recipes continue to use the photos supplied with their records.
+These photographs show variations of the dishes, not the exact sample recipes.
+Images are Wikimedia-provided thumbnails, displayed with a center crop.
+
+spinach-rice.jpg
+Title: Σπανακόρυζο Spanakorizo (Las Siete Orillas project) (2)
+Author: El Mono Español
+Source: https://commons.wikimedia.org/wiki/File:Σπανακόρυζο_Spanakorizo_(Las_Siete_Orillas_project)_(2).jpg
+License: CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+The displayed crop remains under CC BY-SA 4.0.
+
+tomato-eggs.jpg
+Title: Hunan cuisine, stir-fried tomato with eggs
+Author: Huangdan2060
+Source: https://commons.wikimedia.org/wiki/File:Hunan_cuisine,_stir-fried_tomato_with_eggs.jpg
+License: CC BY 3.0 https://creativecommons.org/licenses/by/3.0/
+
+spinach-omelette.jpg
+Title: Egg and spinach breakfast omelet 2
+Author: Kurt Kaiser
+Source: https://commons.wikimedia.org/wiki/File:Egg_and_spinach_breakfast_omelet_2.jpg
+License: CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+
+Source/credit/license information is also accessible from each recipe detail photo in
+the preview through its Photo credit button. No endorsement is implied.

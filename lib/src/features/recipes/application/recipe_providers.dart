@@ -90,6 +90,13 @@ final recipePhotoProvider = FutureProvider.autoDispose
     .family<Uint8List, String>(
       (ref, path) => ref.watch(recipeRepositoryProvider).downloadPhoto(path),
     );
+
+/// Optional credit for editorial or preview photography. User uploads have
+/// no supplied credit; the preview supplies the source and license together.
+final recipePhotoCreditProvider = Provider.family<String?, String>(
+  (ref, path) => null,
+);
+
 String recipeError(Object error) {
   if (error is PostgrestException &&
       {'42P01', 'PGRST205'}.contains(error.code)) {

@@ -128,6 +128,21 @@ class _PreferencesScreenState extends ConsumerState<PreferencesScreen> {
             : _loadError != null
             ? _LoadError(message: _loadError!, onRetry: _load)
             : _form(context),
+        bottomNavigationBar: _loading || _loadError != null
+            ? null
+            : SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52),
+                    ),
+                    onPressed: _saving ? null : _save,
+                    child: Text(_saving ? 'Saving…' : 'Save preferences'),
+                  ),
+                ),
+              ),
       ),
     );
   }
@@ -141,11 +156,13 @@ class _PreferencesScreenState extends ConsumerState<PreferencesScreen> {
         padding: const EdgeInsets.all(24),
         children: [
           Text(
-            'Make it your kind of delicious.',
+            'Food that works for you.',
             style: theme.textTheme.headlineSmall,
           ),
           const SizedBox(height: 8),
-          const Text('Choose the flavors you love and ingredients you avoid.'),
+          const Text(
+            'Choose what you enjoy and what you need to avoid. All choices are optional.',
+          ),
           _Section(
             title: 'Dietary preferences',
             options: FoodPreferences.dietaryOptions,
@@ -153,21 +170,8 @@ class _PreferencesScreenState extends ConsumerState<PreferencesScreen> {
             onChanged: () => setState(() {}),
           ),
           _Section(
-            title: 'Meal types',
-            options: FoodPreferences.mealTypeOptions,
-            selected: _meals,
-            onChanged: () => setState(() {}),
-          ),
-          _Section(
-            title: 'Favorite cuisines',
-            subtitle: 'Pick as many as you like, or leave blank.',
-            options: FoodPreferences.cuisineOptions,
-            selected: _cuisines,
-            onChanged: () => setState(() {}),
-          ),
-          _Section(
             title: 'Allergens to avoid',
-            subtitle: 'Select all that apply (optional).',
+            subtitle: 'Select all that apply.',
             options: FoodPreferences.allergenOptions,
             selected: _allergens,
             onChanged: () => setState(() {}),
@@ -184,26 +188,44 @@ class _PreferencesScreenState extends ConsumerState<PreferencesScreen> {
               border: OutlineInputBorder(),
             ),
           ),
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: colors.secondaryContainer,
-              borderRadius: BorderRadius.circular(12),
+          _Section(
+            title: 'Meal types',
+            options: FoodPreferences.mealTypeOptions,
+            selected: _meals,
+            onChanged: () => setState(() {}),
+          ),
+          const SizedBox(height: 24),
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            childrenPadding: const EdgeInsets.only(top: 12, bottom: 8),
+            shape: const Border(),
+            collapsedShape: const Border(),
+            title: Text('Favorite cuisines', style: theme.textTheme.titleLarge),
+            subtitle: Text(
+              _cuisines.isEmpty ? 'All cuisines' : _cuisines.join(', '),
+              style: theme.textTheme.bodySmall,
             ),
+            children: [
+              Align(
+                alignment: Alignment.centerLeft,
+                child: _Options(
+                  options: FoodPreferences.cuisineOptions,
+                  selected: _cuisines,
+                  onChanged: () => setState(() {}),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.only(top: 16, bottom: 8),
             child: Text(
               'Preferences do not guarantee allergen-free meals. '
               'Always check ingredients and cross-contact information.',
-              style: TextStyle(color: colors.onSecondaryContainer),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
             ),
-          ),
-          const SizedBox(height: 24),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(52),
-            ),
-            onPressed: _saving ? null : _save,
-            child: Text(_saving ? 'Saving…' : 'Save preferences'),
           ),
         ],
       ),
@@ -239,25 +261,41 @@ class _Section extends StatelessWidget {
             Text(subtitle!, style: Theme.of(context).textTheme.bodySmall),
           ],
           const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final option in options)
-                FilterChip(
-                  label: Text(option),
-                  selected: selected.contains(option),
-                  onSelected: (on) {
-                    on ? selected.add(option) : selected.remove(option);
-                    onChanged();
-                  },
-                ),
-            ],
-          ),
+          _Options(options: options, selected: selected, onChanged: onChanged),
         ],
       ),
     );
   }
+}
+
+class _Options extends StatelessWidget {
+  const _Options({
+    required this.options,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  final List<String> options;
+  final Set<String> selected;
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 8,
+    runSpacing: 8,
+    children: [
+      for (final option in options)
+        FilterChip(
+          label: Text(option),
+          selected: selected.contains(option),
+          showCheckmark: true,
+          onSelected: (on) {
+            on ? selected.add(option) : selected.remove(option);
+            onChanged();
+          },
+        ),
+    ],
+  );
 }
 
 class _LoadError extends StatelessWidget {

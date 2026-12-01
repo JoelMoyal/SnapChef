@@ -317,8 +317,14 @@ void main() {
     }
 
     expect(await selected('Vegan'), isTrue);
-    expect(await selected('Italian'), isFalse);
     expect(await selected('Peanuts'), isTrue);
+    await tester.scrollUntilVisible(
+      find.text('Favorite cuisines'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await _tap(tester, find.text('Favorite cuisines'));
+    expect(await selected('Italian'), isFalse);
   });
 
   testWidgets('the password can be shown and hidden again', (tester) async {

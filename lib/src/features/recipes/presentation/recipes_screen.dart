@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/models/food_preferences.dart';
 import '../../../core/widgets/adaptive.dart';
 import '../../../core/widgets/confirm.dart';
+import '../../../theme.dart';
 import '../../accounts/application/auth_providers.dart';
 import '../../ingredients/application/ingredient_scan_controller.dart';
 import '../../ingredients/application/recommendation_engine.dart';
@@ -18,7 +19,7 @@ import 'recipe_page.dart';
 
 /// Owner: Newton — recipes & community.
 ///
-/// Search, switch between the four lists, narrow by meal type or cuisine,
+/// Browse recipes or open your collection, narrow by meal type or cuisine,
 /// and scroll; more recipes load at the end of the list.
 class RecipesScreen extends ConsumerStatefulWidget {
   const RecipesScreen({super.key});
@@ -30,7 +31,7 @@ class RecipesScreen extends ConsumerStatefulWidget {
 class _RecipesScreenState extends ConsumerState<RecipesScreen> {
   final _searchField = TextEditingController();
   Timer? _searchDelay;
-  RecipeList _list = RecipeList.mine;
+  RecipeList _list = RecipeList.catalog;
   String? _meal, _cuisine;
   String _search = '';
 
@@ -79,29 +80,96 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
     });
   }
 
-  Future<void> _pickCuisine(List<String> cuisines) async {
-    const any = '';
-    final picked = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            for (final cuisine in [any, ...cuisines])
-              ListTile(
-                title: Text(cuisine == any ? 'Any cuisine' : cuisine),
-                trailing:
-                    (cuisine == any ? _cuisine == null : _cuisine == cuisine)
-                    ? const Icon(Icons.check)
-                    : null,
-                onTap: () => Navigator.of(context).pop(cuisine),
+  Future<void> _pickFilters(List<String> meals, List<String> cuisines) async {
+    FocusScope.of(context).unfocus();
+    var meal = _meal;
+    var cuisine = _cuisine;
+    final picked =
+        await showModalBottomSheet<({String? meal, String? cuisine})>(
+          context: context,
+          isScrollControlled: true,
+          showDragHandle: true,
+          useSafeArea: true,
+          builder: (context) => StatefulBuilder(
+            builder: (context, update) => SafeArea(
+              top: false,
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  24,
+                  8,
+                  24,
+                  24 + MediaQuery.viewInsetsOf(context).bottom,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Filter recipes',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 24),
+                    DropdownButtonFormField<String>(
+                      key: ValueKey('meal-$meal'),
+                      initialValue: meal ?? '',
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'Meal type'),
+                      items: [
+                        const DropdownMenuItem(
+                          value: '',
+                          child: Text('Any meal'),
+                        ),
+                        for (final value in {...meals, if (meal != null) meal!})
+                          DropdownMenuItem(value: value, child: Text(value)),
+                      ],
+                      onChanged: (value) =>
+                          update(() => meal = value == '' ? null : value),
+                    ),
+                    const SizedBox(height: 20),
+                    DropdownButtonFormField<String>(
+                      key: ValueKey('cuisine-$cuisine'),
+                      initialValue: cuisine ?? '',
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'Cuisine'),
+                      items: [
+                        const DropdownMenuItem(
+                          value: '',
+                          child: Text('Any cuisine'),
+                        ),
+                        for (final value in {
+                          ...cuisines,
+                          if (cuisine != null) cuisine!,
+                        })
+                          DropdownMenuItem(value: value, child: Text(value)),
+                      ],
+                      onChanged: (value) =>
+                          update(() => cuisine = value == '' ? null : value),
+                    ),
+                    const SizedBox(height: 24),
+                    FilledButton(
+                      onPressed: () =>
+                          Navigator.of(context)
+                              .pop((meal: meal, cuisine: cuisine)),
+                      child: const Text('Apply filters'),
+                    ),
+                    TextButton(
+                      onPressed: () => update(() {
+                        meal = null;
+                        cuisine = null;
+                      }),
+                      child: const Text('Reset filters'),
+                    ),
+                  ],
+                ),
               ),
-          ],
-        ),
-      ),
-    );
-    if (picked != null) _show(() => _cuisine = picked == any ? null : picked);
+            ),
+          ),
+        );
+    if (!mounted || picked == null) return;
+    _show(() {
+      _meal = picked.meal;
+      _cuisine = picked.cuisine;
+    });
   }
 
   Future<void> _refresh() async {
@@ -139,10 +207,20 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                 ),
               ),
               const SizedBox(width: 12),
-              FilledButton.icon(
-                onPressed: () => openRecipeEditor(context, ref),
-                icon: const Icon(Icons.add),
-                label: const Text('New'),
+              IconButton(
+                tooltip: 'Filter recipes',
+                onPressed: () =>
+                    _pickFilters(choices('meal'), choices('cuisine')),
+                icon: Badge(
+                  isLabelVisible: _meal != null || _cuisine != null,
+                  child: Icon(
+                    adaptiveIcon(
+                      context,
+                      Icons.tune,
+                      CupertinoIcons.slider_horizontal_3,
+                    ),
+                  ),
+                ),
               ),
             ],
           ),
@@ -152,38 +230,25 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
           child: _ListSwitcher(
             value: _list,
             onChanged: (list) => _show(() => _list = list),
+            onCreate: () => openRecipeEditor(context, ref),
           ),
         ),
-        SizedBox(
-          height: 56,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            children: [
-              FilterChip(
-                label: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(_cuisine ?? 'Cuisine'),
-                    const Icon(Icons.arrow_drop_down, size: 18),
-                  ],
-                ),
-                selected: _cuisine != null,
-                showCheckmark: false,
-                tooltip: 'Choose a cuisine',
-                onSelected: (_) => _pickCuisine(choices('cuisine')),
-              ),
-              for (final meal in choices('meal')) ...[
-                const SizedBox(width: 8),
-                ChoiceChip(
-                  label: Text(meal),
-                  selected: _meal == meal,
-                  onSelected: (on) => _show(() => _meal = on ? meal : null),
+        if (_meal != null || _cuisine != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Row(
+              children: [
+                Expanded(child: Text([?_meal, ?_cuisine].join(' · '))),
+                TextButton(
+                  onPressed: () => _show(() {
+                    _meal = null;
+                    _cuisine = null;
+                  }),
+                  child: const Text('Clear filters'),
                 ),
               ],
-            ],
+            ),
           ),
-        ),
         if (preferences.hasError ||
             (preferences.hasValue && preferences.value == null))
           Padding(
@@ -354,42 +419,107 @@ class _SearchField extends StatelessWidget {
   }
 }
 
-/// Mine / Saved / Community / Catalog, as a native segmented control on iOS.
+/// Two destinations; their source picker keeps all existing lists accessible.
 class _ListSwitcher extends StatelessWidget {
-  const _ListSwitcher({required this.value, required this.onChanged});
+  const _ListSwitcher({
+    required this.value,
+    required this.onChanged,
+    required this.onCreate,
+  });
 
   final RecipeList value;
   final ValueChanged<RecipeList> onChanged;
+  final VoidCallback onCreate;
+
+  static String label(RecipeList list) => switch (list) {
+    RecipeList.catalog => 'SnapChef recipes',
+    RecipeList.community => 'Community',
+    RecipeList.saved => 'Saved',
+    RecipeList.mine => 'Created by me',
+  };
 
   @override
   Widget build(BuildContext context) {
-    if (useCupertino(context)) {
-      return CupertinoSlidingSegmentedControl<RecipeList>(
-        groupValue: value,
-        onValueChanged: (list) {
-          if (list != null) onChanged(list);
-        },
-        children: {
-          for (final list in RecipeList.values)
-            list: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Text(list.label),
+    final personal = value == RecipeList.mine || value == RecipeList.saved;
+    void select(bool personal) =>
+        onChanged(personal ? RecipeList.saved : RecipeList.catalog);
+    final lists = personal
+        ? [RecipeList.saved, RecipeList.mine]
+        : [RecipeList.catalog, RecipeList.community];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (useCupertino(context))
+          CupertinoSlidingSegmentedControl<bool>(
+            groupValue: personal,
+            onValueChanged: (value) {
+              if (value != null) select(value);
+            },
+            children: const {
+              false: Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: Text('Browse'),
+              ),
+              true: Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: Text('My recipes'),
+              ),
+            },
+          )
+        else
+          SegmentedButton<bool>(
+            segments: const [
+              ButtonSegment(value: false, label: Text('Browse')),
+              ButtonSegment(value: true, label: Text('My recipes')),
+            ],
+            selected: {personal},
+            showSelectedIcon: false,
+            onSelectionChanged: (selection) => select(selection.single),
+          ),
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: PopupMenuButton<RecipeList>(
+                  tooltip: 'Choose recipe collection',
+                  initialValue: value,
+                  onSelected: onChanged,
+                  itemBuilder: (_) => [
+                    for (final list in lists)
+                      CheckedPopupMenuItem(
+                        value: list,
+                        checked: value == list,
+                        child: Text(label(list)),
+                      ),
+                  ],
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            label(value),
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
+                        ),
+                        const Icon(Icons.expand_more, size: 20),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ),
-        },
-      );
-    }
-    return SegmentedButton<RecipeList>(
-      segments: [
-        for (final list in RecipeList.values)
-          ButtonSegment(value: list, label: Text(list.label, maxLines: 1)),
+            TextButton.icon(
+              onPressed: onCreate,
+              icon: const Icon(Icons.add, size: 19),
+              label: const Text('New'),
+            ),
+          ],
+        ),
       ],
-      selected: {value},
-      showSelectedIcon: false,
-      style: const ButtonStyle(
-        visualDensity: VisualDensity.compact,
-        padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 4)),
-      ),
-      onSelectionChanged: (selection) => onChanged(selection.single),
     );
   }
 }
@@ -441,9 +571,10 @@ class _RecipeCard extends StatelessWidget {
         : allergenConflicts(recipe, preferences!);
     final author = recipe.authorFirstName;
     final private = row['visibility'] == 'private';
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      clipBehavior: Clip.antiAlias,
+    return Container(
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: BrandColors.separator)),
+      ),
       child: InkWell(
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
@@ -451,14 +582,10 @@ class _RecipeCard extends StatelessWidget {
           ),
         ),
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.symmetric(vertical: 16),
           child: Row(
             children: [
-              RecipeThumbnail(
-                path: recipe.photoPath,
-                mealType: recipe.mealType,
-              ),
-              const SizedBox(width: 12),
+              RecipeThumbnail(path: recipe.photoPath),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

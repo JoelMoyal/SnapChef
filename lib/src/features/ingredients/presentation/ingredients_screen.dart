@@ -27,9 +27,10 @@ class IngredientsScreen extends ConsumerStatefulWidget {
 class _IngredientsScreenState extends ConsumerState<IngredientsScreen> {
   final _newIngredient = TextEditingController();
   final _newIngredientFocus = FocusNode();
+  bool _showManualEntry = false;
 
-  /// The first chip, which is the newest ingredient.
-  final _newestChip = GlobalKey();
+  /// The first row, which is the newest ingredient.
+  final _newestIngredient = GlobalKey();
 
   IngredientScanController get _scanner =>
       ref.read(ingredientScanProvider.notifier);
@@ -39,6 +40,13 @@ class _IngredientsScreenState extends ConsumerState<IngredientsScreen> {
     _newIngredient.dispose();
     _newIngredientFocus.dispose();
     super.dispose();
+  }
+
+  void _openManualEntry() {
+    setState(() => _showManualEntry = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _newIngredientFocus.requestFocus();
+    });
   }
 
   void _addTyped() {
@@ -55,12 +63,12 @@ class _IngredientsScreenState extends ConsumerState<IngredientsScreen> {
       return;
     }
     // With the keyboard up the list sits below the fold. Scroll just enough
-    // to show the new chip, so people can see what they've added.
+    // to show the new row, so people can see what they've added.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final chip = _newestChip.currentContext;
-      if (chip == null || !chip.mounted) return;
+      final row = _newestIngredient.currentContext;
+      if (row == null || !row.mounted) return;
       Scrollable.ensureVisible(
-        chip,
+        row,
         duration: const Duration(milliseconds: 200),
         alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
       );
@@ -114,6 +122,7 @@ class _IngredientsScreenState extends ConsumerState<IngredientsScreen> {
   }
 
   void _findRecipes() {
+    FocusScope.of(context).unfocus();
     _scanner.confirm();
     Navigator.of(context).push(RecommendationsScreen.route());
   }
@@ -124,31 +133,61 @@ class _IngredientsScreenState extends ConsumerState<IngredientsScreen> {
     final theme = Theme.of(context);
     final ingredients = scan.ingredients;
     final status = scan.status;
-    // The newest chips come first, so these are the ones the last photo added.
+    // The newest rows come first, so these are the ones the last photo added.
     final justFound = status is ScanSucceeded ? status.added : 0;
 
     return Column(
       children: [
         Expanded(
-          // Not a lazy list: the newest chip must exist to scroll it into view.
+          // Not a lazy list: the newest row must exist to scroll it into view.
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _ScanCard(
                   analyzing: status is ScanAnalyzing ? status.photo : null,
-                  compact: ingredients.isNotEmpty,
                   onTakePhoto: () => _scanner.scan(PhotoSource.camera),
                   onChoosePhoto: () => _scanner.scan(PhotoSource.gallery),
+                  onTypeIngredients: _openManualEntry,
                 ),
                 _ScanStatusView(
                   status: status,
                   onRetry: _scanner.retry,
-                  onTypeInstead: _newIngredientFocus.requestFocus,
+                  onTypeInstead: _openManualEntry,
                 ),
-                const SizedBox(height: 28),
+                const SizedBox(height: 24),
+                if (_showManualEntry) ...[
+                  TextField(
+                    controller: _newIngredient,
+                    focusNode: _newIngredientFocus,
+                    textCapitalization: TextCapitalization.sentences,
+                    textInputAction: TextInputAction.done,
+                    // Keeps the keyboard open to type several in a row.
+                    onEditingComplete: _addTyped,
+                    decoration: InputDecoration(
+                      labelText: 'Add an ingredient',
+                      hintText: 'For example: eggs, spinach',
+                      // iOS uses the theme's filled field instead.
+                      border: useCupertino(context)
+                          ? null
+                          : const OutlineInputBorder(),
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          adaptiveIcon(
+                            context,
+                            Icons.add,
+                            CupertinoIcons.add_circled_solid,
+                          ),
+                        ),
+                        tooltip: 'Add ingredient',
+                        onPressed: _addTyped,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                ],
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: Row(
@@ -188,13 +227,13 @@ class _IngredientsScreenState extends ConsumerState<IngredientsScreen> {
                     ),
                   )
                 else ...[
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                  Column(
                     children: [
                       for (final (i, ingredient) in ingredients.indexed)
-                        _IngredientChip(
-                          key: i == 0 ? _newestChip : ValueKey(ingredient.id),
+                        _IngredientRow(
+                          key: i == 0
+                              ? _newestIngredient
+                              : ValueKey(ingredient.id),
                           ingredient: ingredient,
                           justFound: i < justFound,
                           onRename: () => _rename(ingredient),
@@ -206,7 +245,7 @@ class _IngredientsScreenState extends ConsumerState<IngredientsScreen> {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: Text(
-                      'Tap an ingredient to rename it.',
+                      'Tap a name to edit it.',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -214,37 +253,13 @@ class _IngredientsScreenState extends ConsumerState<IngredientsScreen> {
                   ),
                 ],
                 const SizedBox(height: 20),
-                TextField(
-                  controller: _newIngredient,
-                  focusNode: _newIngredientFocus,
-                  textCapitalization: TextCapitalization.sentences,
-                  textInputAction: TextInputAction.done,
-                  // Keeps the keyboard open to type several in a row.
-                  onEditingComplete: _addTyped,
-                  decoration: InputDecoration(
-                    labelText: 'Add an ingredient',
-                    hintText: 'For example: eggs, spinach',
-                    // iOS uses the theme's filled field instead.
-                    border: useCupertino(context)
-                        ? null
-                        : const OutlineInputBorder(),
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        adaptiveIcon(
-                          context,
-                          Icons.add,
-                          CupertinoIcons.add_circled_solid,
-                        ),
-                      ),
-                      tooltip: 'Add ingredient',
-                      onPressed: _addTyped,
-                    ),
+                if (_showManualEntry)
+                  _QuickAdd(
+                    onList: {
+                      for (final ingredient in ingredients) ingredient.id,
+                    },
+                    onAdd: _scanner.add,
                   ),
-                ),
-                _QuickAdd(
-                  onList: {for (final ingredient in ingredients) ingredient.id},
-                  onAdd: _scanner.add,
-                ),
               ],
             ),
           ),
@@ -308,7 +323,7 @@ class _QuickAdd extends StatelessWidget {
     final names = [
       for (final name in suggestions)
         if (!onList.contains(Ingredient.keyFor(name))) name,
-    ].take(6);
+    ].take(3);
     if (names.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 16),
@@ -421,165 +436,74 @@ class _ScanStatusView extends StatelessWidget {
       };
 }
 
-/// The orange viewfinder at the top: what to photograph and the two ways to
-/// add a photo. While a photo is analyzed, it fills the viewfinder instead.
+/// Photo capture stays the primary entry point, even with a saved list.
 class _ScanCard extends StatelessWidget {
   const _ScanCard({
     required this.analyzing,
-    required this.compact,
     required this.onTakePhoto,
     required this.onChoosePhoto,
+    required this.onTypeIngredients,
   });
 
-  /// The photo being analyzed, if any.
   final Photo? analyzing;
-
-  /// A slimmer card once the list has ingredients, so the list stays in view.
-  final bool compact;
   final VoidCallback onTakePhoto;
   final VoidCallback onChoosePhoto;
+  final VoidCallback onTypeIngredients;
 
   @override
   Widget build(BuildContext context) {
     final photo = analyzing;
-    return AnimatedSize(
-      duration: const Duration(milliseconds: 250),
-      curve: Curves.easeOutCubic,
-      alignment: Alignment.topCenter,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
-        child: photo != null
-            ? _ScanningPhoto(photo: photo)
-            : ColoredBox(
-                color: BrandColors.orange,
-                child: CustomPaint(
-                  foregroundPainter: const _Viewfinder(
-                    color: Color(0x591A1A1A),
-                  ),
-                  child: Padding(
-                    padding: compact
-                        ? const EdgeInsets.fromLTRB(28, 24, 28, 26)
-                        : const EdgeInsets.fromLTRB(30, 38, 30, 32),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          compact
-                              ? 'Snap more ingredients'
-                              : 'What’s in your kitchen?',
-                          style: TextStyle(
-                            color: BrandColors.ink,
-                            fontSize: compact ? 20 : 30,
-                            fontWeight: FontWeight.w800,
-                            height: 1.1,
-                            letterSpacing: compact ? -0.3 : -0.8,
-                          ),
-                        ),
-                        if (!compact) ...[
-                          const SizedBox(height: 10),
-                          const Text(
-                            'Snap your fridge, pantry or groceries. We’ll '
-                            'list what we see, and you can fix anything we '
-                            'get wrong.',
-                            style: TextStyle(
-                              color: BrandColors.ink,
-                              fontSize: 16,
-                              height: 1.35,
-                            ),
-                          ),
-                        ],
-                        SizedBox(height: compact ? 14 : 24),
-                        _PhotoButtons(
-                          sideBySide: compact,
-                          onTakePhoto: onTakePhoto,
-                          onChoosePhoto: onChoosePhoto,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-      ),
-    );
-  }
-}
-
-/// Ink buttons, which read well on the orange card.
-class _PhotoButtons extends StatelessWidget {
-  const _PhotoButtons({
-    required this.sideBySide,
-    required this.onTakePhoto,
-    required this.onChoosePhoto,
-  });
-
-  /// Side by side to save height; otherwise stacked, camera first.
-  final bool sideBySide;
-  final VoidCallback onTakePhoto;
-  final VoidCallback onChoosePhoto;
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final row = sideBySide && constraints.maxWidth >= 280;
-        // Side by side on narrow phones, the icons would push "Choose photo"
-        // onto two lines.
-        final icons = !row || constraints.maxWidth >= 330;
-        // Smaller labels keep both buttons on one line side by side.
-        final label = row
-            ? const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)
-            : null;
-        final takePhoto = FilledButton.icon(
+    if (photo != null) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: _ScanningPhoto(photo: photo),
+      );
+    }
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Snap your ingredients.', style: theme.textTheme.headlineLarge),
+        const SizedBox(height: 10),
+        Text(
+          'Take a photo of what you have. Find something good to cook.',
+          style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: 24),
+        FilledButton.icon(
           style: FilledButton.styleFrom(
             backgroundColor: BrandColors.ink,
             foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            textStyle: label,
+            minimumSize: const Size.fromHeight(64),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
           ),
           onPressed: onTakePhoto,
-          icon: icons
-              ? Icon(
-                  adaptiveIcon(
-                    context,
-                    Icons.photo_camera_outlined,
-                    CupertinoIcons.camera,
-                  ),
-                )
-              : null,
-          label: const Text('Take photo'),
-        );
-        final choosePhoto = OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(
-            foregroundColor: BrandColors.ink,
-            side: const BorderSide(color: BrandColors.ink, width: 1.5),
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            textStyle: label,
+          icon: Icon(
+            adaptiveIcon(
+              context,
+              Icons.photo_camera_outlined,
+              CupertinoIcons.camera,
+            ),
+            size: 26,
           ),
-          onPressed: onChoosePhoto,
-          icon: icons
-              ? Icon(
-                  adaptiveIcon(
-                    context,
-                    Icons.photo_library_outlined,
-                    CupertinoIcons.photo_on_rectangle,
-                  ),
-                )
-              : null,
-          label: const Text('Choose photo'),
-        );
-        return row
-            ? Row(
-                children: [
-                  Expanded(child: takePhoto),
-                  const SizedBox(width: 10),
-                  Expanded(child: choosePhoto),
-                ],
-              )
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [takePhoto, const SizedBox(height: 10), choosePhoto],
-              );
-      },
+          label: const Text('Take photo'),
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 12,
+          children: [
+            TextButton(
+              onPressed: onChoosePhoto,
+              child: const Text('Choose photo'),
+            ),
+            TextButton(
+              onPressed: onTypeIngredients,
+              child: const Text('Type ingredients'),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -765,7 +689,7 @@ class _Viewfinder extends CustomPainter {
   bool shouldRepaint(_Viewfinder oldDelegate) => oldDelegate.color != color;
 }
 
-/// Confirms what the last photo added, right above the chips it added.
+/// Confirms what the last photo added, right above the ingredients it added.
 class _FoundNotice extends StatelessWidget {
   const _FoundNotice({required this.added});
 
@@ -809,10 +733,9 @@ class _FoundNotice extends StatelessWidget {
   }
 }
 
-/// One ingredient: tap to rename, × to remove. Ones the last photo just
-/// added are tinted green, matching the notice above them.
-class _IngredientChip extends StatelessWidget {
-  const _IngredientChip({
+/// Full-width names remain easy to edit and remove at larger text sizes.
+class _IngredientRow extends StatelessWidget {
+  const _IngredientRow({
     super.key,
     required this.ingredient,
     required this.justFound,
@@ -827,14 +750,21 @@ class _IngredientChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InputChip(
-      label: Text(ingredient.name),
-      tooltip: 'Rename ${ingredient.name}',
-      onPressed: onRename,
-      onDeleted: onRemove,
-      deleteButtonTooltipMessage: 'Remove ${ingredient.name}',
-      backgroundColor: justFound ? const Color(0x2934C759) : null,
-      side: justFound ? const BorderSide(color: Color(0x801E7D34)) : null,
+    return Column(
+      children: [
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(ingredient.name),
+          subtitle: justFound ? const Text('From your photo') : null,
+          onTap: onRename,
+          trailing: IconButton(
+            tooltip: 'Remove ${ingredient.name}',
+            onPressed: onRemove,
+            icon: const Icon(Icons.close, size: 20),
+          ),
+        ),
+        const Divider(height: 1),
+      ],
     );
   }
 }

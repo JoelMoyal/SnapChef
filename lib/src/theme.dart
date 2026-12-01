@@ -14,7 +14,11 @@ abstract final class BrandColors {
   static const green = Color(0xFF34C759);
 
   /// App background.
-  static const background = Color(0xFFFAFAFA);
+  static const background = Color(0xFFFFFDF9);
+
+  /// Quiet surfaces and separators keep the food and next action prominent.
+  static const soft = Color(0xFFF3F0EA);
+  static const separator = Color(0xFFE5E0D8);
 
   /// Text and the wordmark.
   static const ink = Color(0xFF1A1A1A);
@@ -28,10 +32,10 @@ abstract final class BrandColors {
   static const greenText = Color(0xFF1E7D34);
 
   /// iOS's fill for text fields and other controls on a light background.
-  static const iosFill = Color(0x1F767680);
+  static const iosFill = soft;
 
   /// iOS's hairline separator color.
-  static const iosSeparator = Color(0x4A3C3C43);
+  static const iosSeparator = separator;
 }
 
 /// Whether [platform] gets iOS-style controls and layout.
@@ -61,6 +65,9 @@ ThemeData buildSnapChefTheme(TargetPlatform platform) {
         onTertiary: Colors.white,
         surface: BrandColors.background,
         onSurface: BrandColors.ink,
+        onSurfaceVariant: const Color(0xFF66625B),
+        surfaceContainerHighest: BrandColors.soft,
+        outlineVariant: BrandColors.separator,
       );
 
   WidgetStateProperty<T?> enabledOnly<T>(T value) =>
@@ -85,6 +92,33 @@ ThemeData buildSnapChefTheme(TargetPlatform platform) {
     platform: platform,
     colorScheme: scheme,
     scaffoldBackgroundColor: BrandColors.background,
+    textTheme: const TextTheme(
+      headlineLarge: TextStyle(
+        fontSize: 32,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.8,
+        height: 1.15,
+      ),
+      headlineSmall: TextStyle(
+        fontSize: 28,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -0.6,
+        height: 1.2,
+      ),
+      titleLarge: TextStyle(
+        fontSize: 21,
+        fontWeight: FontWeight.w600,
+        height: 1.25,
+      ),
+      titleMedium: TextStyle(
+        fontSize: 17,
+        fontWeight: FontWeight.w600,
+        height: 1.3,
+      ),
+      bodyLarge: TextStyle(fontSize: 17, height: 1.45),
+      bodyMedium: TextStyle(fontSize: 16, height: 1.4),
+      bodySmall: TextStyle(fontSize: 13, height: 1.4),
+    ),
     cupertinoOverrideTheme: const CupertinoThemeData(
       primaryColor: BrandColors.orange,
       scaffoldBackgroundColor: BrandColors.background,
@@ -153,7 +187,9 @@ ThemeData buildSnapChefTheme(TargetPlatform platform) {
         : null,
     chipTheme: ios
         ? ChipThemeData(
-            backgroundColor: BrandColors.iosFill,
+            backgroundColor: BrandColors.soft,
+            selectedColor: const Color(0xFFFFE2C7),
+            checkmarkColor: BrandColors.orangeText,
             side: BorderSide.none,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(8),

@@ -169,6 +169,7 @@ Future<void> _pump(
     ),
   );
   await tester.pumpAndSettle();
+  await _openList(tester, 'Mine');
 }
 
 Future<void> _tap(WidgetTester tester, Finder finder) async {
@@ -178,13 +179,20 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _openList(WidgetTester tester, String label) => _tap(
-  tester,
-  find.descendant(
-    of: find.byType(SegmentedButton<RecipeList>),
-    matching: find.text(label),
-  ),
-);
+Future<void> _openList(WidgetTester tester, String label) async {
+  final personal = label == 'Mine' || label == 'Saved';
+  await _tap(tester, find.text(personal ? 'My recipes' : 'Browse'));
+  final target = switch (label) {
+    'Mine' => 'Created by me',
+    'Catalog' => 'SnapChef recipes',
+    _ => label,
+  };
+  await _tap(tester, find.byTooltip('Choose recipe collection'));
+  await _tap(
+    tester,
+    find.widgetWithText(CheckedPopupMenuItem<RecipeList>, target),
+  );
+}
 
 void main() {
   testWidgets('opens private recipe details and shows owner actions', (
@@ -282,12 +290,49 @@ void main() {
     expect(find.text('Pancakes'), findsOneWidget);
     expect(find.text('Pasta'), findsNothing);
 
-    await _tap(tester, find.widgetWithText(ChoiceChip, 'Dinner'));
+    await _tap(tester, find.byTooltip('Filter recipes'));
+    await _tap(tester, find.text('Any meal'));
+    await _tap(tester, find.text('Dinner').last);
+    await _tap(tester, find.text('Apply filters'));
     expect(repo.lastFilters, (meal: 'Dinner', cuisine: null, search: 'pan'));
     expect(find.text('No recipes match'), findsOneWidget);
 
     await _tap(tester, find.text('Clear search and filters'));
     expect(find.text('Pancakes'), findsOneWidget);
+    expect(find.text('Pasta'), findsOneWidget);
+  });
+
+  testWidgets('dismissing filters leaves the current results unchanged', (
+    tester,
+  ) async {
+    final repo = _Recipes(catalog: [_recipe('c1', 'Pasta')]);
+    await _pump(tester, repo);
+    await _openList(tester, 'Catalog');
+    await _tap(tester, find.byTooltip('Filter recipes'));
+    await _tap(tester, find.text('Any meal'));
+    await _tap(tester, find.text('Breakfast').last);
+    Navigator.of(tester.element(find.text('Filter recipes'))).pop();
+    await tester.pumpAndSettle();
+    expect(repo.lastFilters?.meal, isNull);
+    expect(find.text('Pasta'), findsOneWidget);
+    expect(find.text('Clear filters'), findsNothing);
+  });
+
+  testWidgets('resetting filters preserves the search query', (tester) async {
+    final repo = _Recipes(catalog: [_recipe('c1', 'Pasta')]);
+    await _pump(tester, repo);
+    await _openList(tester, 'Catalog');
+    await tester.enterText(find.byType(TextField), 'pasta');
+    await tester.pumpAndSettle(const Duration(milliseconds: 400));
+    await _tap(tester, find.byTooltip('Filter recipes'));
+    await _tap(tester, find.text('Any meal'));
+    await _tap(tester, find.text('Breakfast').last);
+    await _tap(tester, find.text('Apply filters'));
+    expect(find.text('No recipes match'), findsOneWidget);
+    await _tap(tester, find.byTooltip('Filter recipes'));
+    await _tap(tester, find.text('Reset filters'));
+    await _tap(tester, find.text('Apply filters'));
+    expect(repo.lastFilters, (meal: null, cuisine: null, search: 'pasta'));
     expect(find.text('Pasta'), findsOneWidget);
   });
 
