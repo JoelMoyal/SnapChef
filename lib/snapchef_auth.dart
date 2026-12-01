@@ -351,6 +351,8 @@ class _PreferencesPageState extends State<PreferencesPage> {
   final Set<String> _meals = {};
   bool _loading = true;
   bool _saving = false;
+  bool _deleting = false;
+  bool get _busy => _saving || _deleting;
   String? _loadError;
 
   @override
@@ -389,7 +391,7 @@ class _PreferencesPageState extends State<PreferencesPage> {
   }
 
   Future<void> _logout() async {
-    if (_saving) return;
+    if (_busy) return;
     setState(() => _saving = true);
     try {
       await backend.auth.signOut();
@@ -397,6 +399,73 @@ class _PreferencesPageState extends State<PreferencesPage> {
       if (mounted) showBackendError(context, error);
     } finally {
       if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _confirmDeleteAccount() async {
+    if (_busy) return;
+    final accountId = backend.auth.currentUser?.id;
+    if (accountId == null) return;
+    FocusScope.of(context).unfocus();
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete your account?'),
+        content: const Text(
+          'Your account and saved food preferences will be permanently deleted.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+              foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Delete account'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        confirmed != true ||
+        _busy ||
+        backend.auth.currentUser?.id != accountId) {
+      return;
+    }
+
+    setState(() => _deleting = true);
+    try {
+      await deleteAccount();
+    } catch (_) {
+      if (mounted) {
+        setState(() => _deleting = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Could not confirm account deletion. Please try again.',
+            ),
+          ),
+        );
+      }
+      return;
+    }
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Your account has been deleted.')),
+      );
+    }
+    if (backend.auth.currentUser?.id == accountId) {
+      try {
+        await backend.auth.signOut();
+      } catch (_) {
+        // Supabase clears the local session before contacting the logout API.
+      }
     }
   }
 
@@ -427,7 +496,7 @@ class _PreferencesPageState extends State<PreferencesPage> {
   );
 
   Future<void> _finish() async {
-    if (_saving || _loading || _loadError != null) return;
+    if (_busy || _loading || _loadError != null) return;
     if (_name.text.trim().isEmpty) {
       ScaffoldMessenger.of(
         context,
@@ -461,17 +530,45 @@ class _PreferencesPageState extends State<PreferencesPage> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: const Text('Your food preferences'),
+      toolbarHeight: 104,
       actions: [
-        TextButton(
-          onPressed: _saving ? null : _logout,
-          child: const Text('Log out'),
+        Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: _busy ? null : _logout,
+                child: const Text('Log out'),
+              ),
+              TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: Theme.of(context).colorScheme.error,
+                ),
+                onPressed: _busy ? null : _confirmDeleteAccount,
+                child: const Text('Delete account'),
+              ),
+            ],
+          ),
         ),
       ],
       backgroundColor: Colors.white,
       foregroundColor: snapOrange,
       surfaceTintColor: Colors.transparent,
     ),
-    body: _loading
+    body: _deleting
+        ? const Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(),
+                SizedBox(height: 16),
+                Text('Deleting account…'),
+              ],
+            ),
+          )
+        : _loading
         ? const Center(child: CircularProgressIndicator())
         : _loadError != null
         ? Center(
@@ -864,3 +961,4 @@ class _LoginPageState extends State<LoginPage> {
     ),
   );
 }
+

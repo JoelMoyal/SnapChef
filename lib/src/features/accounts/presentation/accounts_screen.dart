@@ -2,6 +2,8 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../backend.dart';
+import '../../../../recipes/recipe_repository.dart';
 import '../../../core/widgets/adaptive.dart';
 import '../../../core/widgets/confirm.dart';
 import '../application/auth_providers.dart';
@@ -10,10 +12,17 @@ import 'preferences_screen.dart';
 /// Owner: Hetal — accounts & preferences (meal types, cuisines, allergens).
 ///
 /// Who's signed in, then a short settings list.
-class AccountsScreen extends ConsumerWidget {
+class AccountsScreen extends ConsumerStatefulWidget {
   const AccountsScreen({super.key});
 
-  Future<void> _logOut(BuildContext context, WidgetRef ref) async {
+  @override
+  ConsumerState<AccountsScreen> createState() => _AccountsScreenState();
+}
+
+class _AccountsScreenState extends ConsumerState<AccountsScreen> {
+  bool _deleting = false;
+
+  Future<void> _logOut() async {
     final confirmed = await confirm(
       context,
       title: 'Log out?',
@@ -21,7 +30,43 @@ class AccountsScreen extends ConsumerWidget {
       confirmLabel: 'Log out',
       destructive: true,
     );
-    if (confirmed) await ref.read(authRepositoryProvider).logOut();
+    if (confirmed && mounted && !_deleting) {
+      await ref.read(authRepositoryProvider).logOut();
+    }
+  }
+
+  Future<void> _deleteAccount(String userId) async {
+    if (_deleting) return;
+    final confirmed = await confirm(
+      context,
+      title: 'Delete your account?',
+      message:
+          'This permanently deletes your account, food preferences, '
+          'and saved recipes. Published recipes stay visible anonymously.',
+      confirmLabel: 'Confirm delete',
+      destructive: true,
+    );
+    if (!mounted ||
+        !confirmed ||
+        _deleting ||
+        backend.auth.currentUser?.id != userId) {
+      return;
+    }
+
+    setState(() => _deleting = true);
+    try {
+      await RecipeRepository(backend).deleteAccount(keepPublished: true);
+    } catch (_) {
+      if (mounted && backend.auth.currentUser?.id == userId) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not delete your account. Please try again.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _deleting = false);
+    }
   }
 
   /// A guest session can't be reopened, so leaving it loses its data.
@@ -39,7 +84,7 @@ class AccountsScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final user = ref.watch(authStateProvider).valueOrNull;
@@ -141,8 +186,26 @@ class AccountsScreen extends ConsumerWidget {
                     color: colors.error,
                   ),
                   title: Text('Log out', style: TextStyle(color: colors.error)),
-                  onTap: () => _logOut(context, ref),
+                  onTap: _deleting ? null : _logOut,
                 ),
+              if (!guest && user != null) ...[
+                const Divider(height: 1, indent: 56),
+                ListTile(
+                  leading: Icon(
+                    adaptiveIcon(
+                      context,
+                      Icons.delete_outline,
+                      CupertinoIcons.delete,
+                    ),
+                    color: colors.error,
+                  ),
+                  title: Text(
+                    _deleting ? 'Deleting account…' : 'Delete account',
+                    style: TextStyle(color: colors.error),
+                  ),
+                  onTap: _deleting ? null : () => _deleteAccount(user.id),
+                ),
+              ],
             ],
           ),
         ),

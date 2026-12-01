@@ -32,6 +32,10 @@ Future<void> saveProfile(Map<String, dynamic> values) async {
   await backend.from('snapchef_profiles').upsert({...values, 'id': user.id});
 }
 
+Future<void> deleteAccount() async {
+  await backend.rpc('snapchef_delete_account');
+}
+
 String backendError(Object error) {
   if (error is AuthException) return error.message;
   if (error is PostgrestException) {

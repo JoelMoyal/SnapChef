@@ -10,11 +10,15 @@ class FoodPreferences {
   });
 
   static const dietaryOptions = [
+    'No Restriction',
     'Vegetarian',
     'Vegan',
+    'Pescatarian',
     'Gluten-free',
-    'Dairy-free',
+    'Keto',
+    'Paleo',
   ];
+
   static const mealTypeOptions = [
     'Breakfast',
     'Lunch',
