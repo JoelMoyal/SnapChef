@@ -23,10 +23,6 @@ abstract final class BrandColors {
   /// to read as text on the background, so this is the same hue, darker.
   static const orangeText = Color(0xFFB85000);
 
-  /// The "Chef" in the wordmark: the darker end of the icon's gradient, so
-  /// it matches the icon and still reads as large text (3.4:1).
-  static const wordmarkOrange = Color(0xFFE8590C);
-
   /// Green for text such as "You have everything". The leaf green is too
   /// light to read; this is 5.2:1 on white.
   static const greenText = Color(0xFF1E7D34);
