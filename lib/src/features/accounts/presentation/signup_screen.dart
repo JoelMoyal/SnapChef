@@ -98,7 +98,8 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     AuthError.invalidCredentials ||
     AuthError.emailNotConfirmed ||
     AuthError.weakPassword ||
-    AuthError.invalidCode => const AuthErrorBanner(
+    AuthError.invalidCode ||
+    AuthError.guestUnavailable => const AuthErrorBanner(
       message:
           'We couldn’t create your account right now. '
           'Check your connection and try again.',

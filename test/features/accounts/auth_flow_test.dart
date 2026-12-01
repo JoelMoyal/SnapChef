@@ -15,6 +15,14 @@ class _FakeAuthRepository extends StubAuthRepository {
 
   bool offline = false;
   bool requireConfirmation = false;
+  bool guestsDisabled = false;
+
+  @override
+  Future<AppUser> continueAsGuest() {
+    if (offline) throw const AuthException(AuthError.network);
+    if (guestsDisabled) throw const AuthException(AuthError.guestUnavailable);
+    return super.continueAsGuest();
+  }
 
   @override
   Future<AppUser> logIn({required String email, required String password}) {
@@ -79,6 +87,7 @@ void main() {
 
     expect(find.text('Create account'), findsOneWidget);
     expect(find.text('Log in'), findsOneWidget);
+    expect(find.text('Continue as guest'), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
   });
 
@@ -187,6 +196,44 @@ void main() {
     await _tap(tester, find.text('Go to log in'));
     expect(find.text('Welcome back'), findsOneWidget);
     expect(find.text('ana@example.com'), findsOneWidget);
+  });
+
+  testWidgets('guest: straight into the app; leaving asks, then welcome', (
+    tester,
+  ) async {
+    await _pumpApp(tester);
+    await _tap(tester, find.text('Continue as guest'));
+
+    expect(find.byType(NavigationBar), findsOneWidget);
+
+    await _tap(tester, find.text('Account'));
+    expect(find.text('Guest'), findsOneWidget);
+    expect(find.text('You’re using SnapChef without an account.'), findsOne);
+    expect(find.text('Log out'), findsNothing);
+
+    await _tap(tester, find.text('Create account or log in'));
+    // Guest data can't be recovered, so it warns first; Cancel stays.
+    expect(find.text('Leave guest mode?'), findsOneWidget);
+    await _tap(tester, find.text('Cancel'));
+    expect(find.text('Guest'), findsOneWidget);
+
+    await _tap(tester, find.text('Create account or log in'));
+    await _tap(tester, find.widgetWithText(TextButton, 'Leave guest mode'));
+
+    expect(find.text('Create account'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+  });
+
+  testWidgets('guest mode switched off on the backend explains why', (
+    tester,
+  ) async {
+    final repo = await _pumpApp(tester);
+    repo.guestsDisabled = true;
+
+    await _tap(tester, find.text('Continue as guest'));
+
+    expect(find.textContaining('Guest mode isn’t available'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
   });
 
   testWidgets('network error shows a retryable message', (tester) async {

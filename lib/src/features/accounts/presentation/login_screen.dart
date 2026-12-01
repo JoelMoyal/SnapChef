@@ -63,7 +63,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           'Please try again.',
     AuthError.emailInUse ||
     AuthError.weakPassword ||
-    AuthError.invalidCode => 'Something went wrong. Please try again.',
+    AuthError.invalidCode ||
+    AuthError.guestUnavailable => 'Something went wrong. Please try again.',
   };
 
   @override

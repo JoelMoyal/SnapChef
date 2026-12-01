@@ -20,6 +20,9 @@ enum AuthError {
   /// Password reset: the emailed code is wrong or expired.
   invalidCode,
 
+  /// Guest: the backend has guest (anonymous) sign-ins turned off.
+  guestUnavailable,
+
   /// Either flow: network or server error. The user can retry.
   network,
 }
@@ -56,6 +59,10 @@ abstract interface class AuthRepository {
     required String password,
   });
 
+  /// Signs in without an account, so people can try the app first. Throws
+  /// [AuthException] with [AuthError.guestUnavailable] or [AuthError.network].
+  Future<AppUser> continueAsGuest();
+
   Future<void> logOut();
 
   /// Emails a one-time code for resetting the password. Succeeds even when no
@@ -82,6 +89,7 @@ class StubAuthRepository implements AuthRepository {
   final _accounts = <String, ({AppUser user, String password})>{};
   final _changes = StreamController<AppUser?>.broadcast();
   AppUser? _current;
+  int _guests = 0;
 
   @override
   Stream<AppUser?> authStateChanges() async* {
@@ -122,6 +130,20 @@ class StubAuthRepository implements AuthRepository {
     );
     _accounts[key] = (user: user, password: password);
     return _setCurrent(user);
+  }
+
+  @override
+  Future<AppUser> continueAsGuest() async {
+    await _simulateLatency();
+    return _setCurrent(
+      AppUser(
+        id: 'guest-${++_guests}',
+        email: '',
+        firstName: '',
+        lastName: '',
+        isGuest: true,
+      ),
+    );
   }
 
   @override
