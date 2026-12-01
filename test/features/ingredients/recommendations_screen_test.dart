@@ -55,6 +55,12 @@ Future<void> _pump(
   List<String> have = const ['Egg', 'Tomato', 'Onion'],
   ProfileRepository? profile,
 }) async {
+  // A phone-width screen tall enough to lay out every card: the test font
+  // draws every letter as a wide block, so text wraps a lot.
+  tester.view
+    ..physicalSize = const Size(1179, 6000)
+    ..devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
   recipes = FakeRecommendationRepository(_recipes);
   _bookmarks = _Bookmarks();
   await tester.pumpWidget(
@@ -97,10 +103,17 @@ void main() {
 
     expect(find.text('Cooking with'), findsOneWidget);
     expect(find.widgetWithText(Chip, 'Tomato'), findsOneWidget);
-    expect(find.text('3 recipes · best matches first'), findsOneWidget);
+    expect(find.bySemanticsLabel('Ready to cook, 1 recipe'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('Missing some ingredients, 2 recipes'),
+      findsOneWidget,
+    );
     expect(_cardTitles(tester), ['Shakshuka', 'Tomato rice', 'Pancakes']);
     expect(find.text('You have everything'), findsOneWidget);
-    expect(find.text('You have 2 of 3 ingredients'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp('You have 2 of 3 ingredients')),
+      findsOneWidget,
+    );
     expect(find.text('Missing: rice'), findsOneWidget);
     expect(find.text('Missing: flour, milk, butter'), findsOneWidget);
     expect(find.text('Fruit salad'), findsNothing);
