@@ -556,7 +556,7 @@ class _Message extends StatelessWidget {
               color: BrandColors.orange.withValues(alpha: 0.12),
               shape: BoxShape.circle,
             ),
-            child: Icon(icon, size: 40, color: BrandColors.wordmarkOrange),
+            child: Icon(icon, size: 40, color: BrandColors.orangeText),
           ),
           const SizedBox(height: 20),
           Text(
