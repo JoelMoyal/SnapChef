@@ -1,7 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/models/ingredient.dart';
 import '../../../core/widgets/adaptive.dart';
 import '../../../theme.dart';
 import '../../accounts/presentation/preferences_screen.dart';
@@ -16,7 +19,9 @@ import 'recommended_recipe_screen.dart';
 ///
 /// Recipes ranked against the confirmed ingredients: ones whose main
 /// ingredient is on the list first, then fewest missing. Recipes that clash with the user's food preferences
-/// are left out, and the empty state says when that happened.
+/// are left out, and the empty state says when that happened. Recipes the
+/// user can cook now come first under "Ready to cook"; the rest keep their
+/// order under "Missing some ingredients".
 class RecommendationsScreen extends ConsumerWidget {
   const RecommendationsScreen({super.key});
 
@@ -36,7 +41,11 @@ class RecommendationsScreen extends ConsumerWidget {
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(16),
             child: _Message(
-              icon: Icons.cloud_off_outlined,
+              icon: adaptiveIcon(
+                context,
+                Icons.cloud_off_outlined,
+                CupertinoIcons.cloud,
+              ),
               title: 'Couldn’t load recipes',
               body: error is RecommendationException
                   ? error.message
@@ -82,46 +91,22 @@ class _Results extends ConsumerWidget {
     final theme = Theme.of(context);
     final ingredients = ref.watch(confirmedIngredientsProvider);
     final matches = results.matches;
+    final ready = [
+      for (final match in matches)
+        if (match.missingCount == 0) match,
+    ];
+    final shopping = [
+      for (final match in matches)
+        if (match.missingCount > 0) match,
+    ];
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text('Cooking with', style: theme.textTheme.titleMedium),
-            ),
-            TextButton.icon(
-              onPressed: () => Navigator.of(context).pop(),
-              icon: Icon(
-                adaptiveIcon(
-                  context,
-                  Icons.edit_outlined,
-                  CupertinoIcons.pencil,
-                ),
-              ),
-              label: const Text('Edit'),
-            ),
-          ],
-        ),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            for (final ingredient in ingredients)
-              Chip(
-                label: Text(ingredient.name),
-                visualDensity: VisualDensity.compact,
-              ),
-          ],
-        ),
-        _StaplesSwitch(
-          value: ref.watch(assumePantryStaplesProvider),
-          onChanged: (value) =>
-              ref.read(assumePantryStaplesProvider.notifier).state = value,
-        ),
+        _Pantry(ingredients: ingredients),
         if (!results.preferencesApplied)
           Card(
+            margin: const EdgeInsets.only(top: 12),
             color: theme.colorScheme.errorContainer,
             child: ListTile(
               leading: const Icon(Icons.warning_amber_rounded),
@@ -136,10 +121,13 @@ class _Results extends ConsumerWidget {
               ),
             ),
           ),
-        const SizedBox(height: 8),
         if (ingredients.isEmpty)
           _Message(
-            icon: Icons.kitchen_outlined,
+            icon: adaptiveIcon(
+              context,
+              Icons.kitchen_outlined,
+              CupertinoIcons.camera,
+            ),
             title: 'Add some ingredients first',
             body: 'Snap a photo or type what you have, then tap Find recipes.',
             actions: [
@@ -151,7 +139,11 @@ class _Results extends ConsumerWidget {
           )
         else if (matches.isEmpty && results.hiddenByPreferences > 0)
           _Message(
-            icon: Icons.tune,
+            icon: adaptiveIcon(
+              context,
+              Icons.tune,
+              CupertinoIcons.slider_horizontal_3,
+            ),
             title: 'Nothing fits your preferences yet',
             body:
                 '${_recipes(results.hiddenByPreferences)} use these '
@@ -170,7 +162,11 @@ class _Results extends ConsumerWidget {
           )
         else if (matches.isEmpty)
           _Message(
-            icon: Icons.search_off,
+            icon: adaptiveIcon(
+              context,
+              Icons.search_off,
+              CupertinoIcons.search,
+            ),
             title: 'No recipes use these ingredients yet',
             body:
                 'Add a few more ingredients or check their spelling. You can '
@@ -183,12 +179,17 @@ class _Results extends ConsumerWidget {
             ],
           )
         else ...[
-          Text(
-            '${_recipes(matches.length)} · best matches first',
-            style: theme.textTheme.labelLarge,
-          ),
-          const SizedBox(height: 8),
-          for (final match in matches) _MatchCard(match: match),
+          if (ready.isNotEmpty) ...[
+            _SectionHeader(title: 'Ready to cook', count: ready.length),
+            for (final match in ready) _MatchCard(match: match),
+          ],
+          if (shopping.isNotEmpty) ...[
+            _SectionHeader(
+              title: 'Missing some ingredients',
+              count: shopping.length,
+            ),
+            for (final match in shopping) _MatchCard(match: match),
+          ],
           if (results.hiddenByPreferences > 0)
             TextButton(
               onPressed: () => _editPreferences(context, ref),
@@ -202,9 +203,83 @@ class _Results extends ConsumerWidget {
         Text(
           'Allergen filters use what recipe authors declare and ingredient '
           'names. Always check labels before cooking.',
-          style: theme.textTheme.bodySmall,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
         ),
       ],
+    );
+  }
+}
+
+/// The ingredients being cooked with, a way back to edit them, and the
+/// pantry staples switch, grouped in one card.
+class _Pantry extends ConsumerWidget {
+  const _Pantry({required this.ingredients});
+
+  final List<Ingredient> ingredients;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Cooking with',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: Icon(
+                    adaptiveIcon(
+                      context,
+                      Icons.edit_outlined,
+                      CupertinoIcons.pencil,
+                    ),
+                  ),
+                  label: const Text('Edit'),
+                ),
+              ],
+            ),
+            if (ingredients.isNotEmpty) ...[
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final ingredient in ingredients)
+                    Chip(
+                      label: Text(ingredient.name),
+                      visualDensity: VisualDensity.compact,
+                      backgroundColor: BrandColors.orange.withValues(
+                        alpha: 0.12,
+                      ),
+                      side: BorderSide.none,
+                      shape: const StadiumBorder(),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+            ],
+            const Divider(),
+            _StaplesSwitch(
+              value: ref.watch(assumePantryStaplesProvider),
+              onChanged: (value) =>
+                  ref.read(assumePantryStaplesProvider.notifier).state = value,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -220,7 +295,10 @@ class _StaplesSwitch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const title = Text('I have salt, pepper, oil and water');
-    const subtitle = Text('Don’t count them as missing');
+    final subtitle = Text(
+      'Don’t count them as missing',
+      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+    );
     if (!useCupertino(context)) {
       return SwitchListTile(
         contentPadding: EdgeInsets.zero,
@@ -244,6 +322,46 @@ class _StaplesSwitch extends StatelessWidget {
 
 String _recipes(int count) => count == 1 ? '1 recipe' : '$count recipes';
 
+/// "Ready to cook  3".
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader({required this.title, required this.count});
+
+  final String title;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 24, 4, 10),
+      child: Semantics(
+        header: true,
+        label: '$title, ${_recipes(count)}',
+        excludeSemantics: true,
+        child: Row(
+          children: [
+            Flexible(
+              child: Text(
+                title,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              '$count',
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _MatchCard extends StatelessWidget {
   const _MatchCard({required this.match});
 
@@ -253,8 +371,9 @@ class _MatchCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final recipe = match.recipe;
-    final total = match.matchedCount + match.missingCount;
+    final ready = match.missingCount == 0;
     return Card(
+      margin: const EdgeInsets.only(bottom: 10),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => Navigator.of(context).push(
@@ -269,61 +388,50 @@ class _MatchCard extends StatelessWidget {
               RecipeThumbnail(
                 path: recipe.photoPath,
                 mealType: recipe.mealType,
+                size: 72,
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(recipe.title, style: theme.textTheme.titleMedium),
+                    Text(
+                      recipe.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
                     Text(
                       '${recipe.mealType} · ${recipe.cuisine}',
-                      style: theme.textTheme.bodySmall,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
                     const SizedBox(height: 6),
-                    if (match.missingCount == 0)
-                      Row(
-                        children: [
-                          Icon(
-                            adaptiveIcon(
-                              context,
-                              Icons.check_circle,
-                              CupertinoIcons.checkmark_circle_fill,
-                            ),
-                            size: 18,
-                            color: theme.colorScheme.primary,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            'You have everything',
-                            style: theme.textTheme.labelLarge?.copyWith(
-                              color: BrandColors.orangeText,
-                            ),
-                          ),
-                        ],
-                      )
-                    else ...[
+                    if (ready)
                       Text(
-                        'You have ${match.matchedCount} of $total ingredients',
-                        style: theme.textTheme.labelLarge,
-                      ),
+                        'You have everything',
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: BrandColors.greenText,
+                        ),
+                      )
+                    else
                       Text(
                         'Missing: ${match.missing.join(', ')}',
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodySmall,
                       ),
-                    ],
                   ],
                 ),
               ),
-              Icon(
-                adaptiveIcon(
-                  context,
-                  Icons.chevron_right,
-                  CupertinoIcons.chevron_forward,
-                ),
-                color: theme.colorScheme.onSurfaceVariant,
+              const SizedBox(width: 12),
+              _CoverageRing(
+                have: match.matchedCount,
+                total: match.matchedCount + match.missingCount,
               ),
             ],
           ),
@@ -333,6 +441,93 @@ class _MatchCard extends StatelessWidget {
   }
 }
 
+/// A ring that fills as more of a recipe's ingredients are on hand, with
+/// "2/3" inside, or a green check when nothing is missing.
+class _CoverageRing extends StatelessWidget {
+  const _CoverageRing({required this.have, required this.total});
+
+  final int have;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final complete = have >= total;
+    final color = complete ? BrandColors.green : BrandColors.orange;
+    final ring = SizedBox.square(
+      dimension: 46,
+      child: CustomPaint(
+        painter: _RingPainter(
+          progress: total == 0 ? 1 : have / total,
+          color: color,
+        ),
+        child: Center(
+          child: complete
+              ? Icon(
+                  adaptiveIcon(
+                    context,
+                    Icons.check_rounded,
+                    CupertinoIcons.checkmark_alt,
+                  ),
+                  size: 22,
+                  color: BrandColors.greenText,
+                )
+              : Text(
+                  '$have/$total',
+                  style: Theme.of(context).textTheme.labelMedium
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+        ),
+      ),
+    );
+    // The card already says "You have everything" in words.
+    if (complete) return ExcludeSemantics(child: ring);
+    return Semantics(
+      label: 'You have $have of $total ingredients',
+      excludeSemantics: true,
+      child: ring,
+    );
+  }
+}
+
+class _RingPainter extends CustomPainter {
+  const _RingPainter({required this.progress, required this.color});
+
+  final double progress;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const stroke = 4.5;
+    final rect = (Offset.zero & size).deflate(stroke / 2);
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(
+      rect,
+      0,
+      2 * math.pi,
+      false,
+      paint..color = color.withValues(alpha: 0.18),
+    );
+    if (progress > 0) {
+      canvas.drawArc(
+        rect,
+        -math.pi / 2,
+        2 * math.pi * progress,
+        false,
+        paint..color = color,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) =>
+      old.progress != progress || old.color != color;
+}
+
+/// An empty or error state: an icon in a soft orange circle, a title, a
+/// line of explanation and what to do next.
 class _Message extends StatelessWidget {
   const _Message({
     required this.icon,
@@ -350,20 +545,36 @@ class _Message extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 32),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 40),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 48, color: theme.colorScheme.primary),
-          const SizedBox(height: 12),
+          Container(
+            width: 88,
+            height: 88,
+            decoration: BoxDecoration(
+              color: BrandColors.orange.withValues(alpha: 0.12),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: 40, color: BrandColors.wordmarkOrange),
+          ),
+          const SizedBox(height: 20),
           Text(
             title,
-            style: theme.textTheme.titleLarge,
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 8),
-          Text(body, textAlign: TextAlign.center),
-          const SizedBox(height: 16),
+          Text(
+            body,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 20),
           Wrap(
             spacing: 8,
             runSpacing: 8,
