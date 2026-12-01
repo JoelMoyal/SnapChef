@@ -1,8 +1,7 @@
 // Local design review with sample data. Never connects to Supabase.
 // Run: flutter run -t tool/design_preview.dart
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:snapchef/src/app.dart';
 import 'package:snapchef/src/features/accounts/application/auth_providers.dart';
@@ -28,6 +27,7 @@ Future<void> main() async {
   final kitchen = MemoryIngredientListStore()
     ..lists[user!.id] = ['Tomatoes', 'Eggs', 'Spinach', 'Rice'];
   final recipes = PreviewRecipes(user.id);
+  await recipes.loadPhotos();
   runApp(
     ProviderScope(
       overrides: [
@@ -39,6 +39,9 @@ Future<void> main() async {
         ),
         recommendationRepositoryProvider.overrideWithValue(recipes),
         recipeRepositoryProvider.overrideWithValue(recipes),
+        recipePhotoCreditProvider.overrideWith(
+          (ref, path) => previewPhotoCredits[path],
+        ),
       ],
       child: const SnapChefApp(),
     ),
@@ -107,6 +110,23 @@ class PreviewRecipes implements RecipeDataSource, RecommendationRepository {
   final rows = <Map<String, dynamic>>[];
   final bookmarks = <String>{};
   final photos = <String, Uint8List>{};
+
+  /// Preview-only photographs use the same byte download path as uploads.
+  /// They are illustrative photos of these dishes, not photos of our recipes.
+  Future<void> loadPhotos() async {
+    for (final (id, filename) in [
+      ('tomato-eggs', 'tomato-eggs'),
+      ('spinach-rice', 'spinach-rice'),
+      ('omelette', 'spinach-omelette'),
+    ]) {
+      final data = await rootBundle.load('assets/demo/$filename.jpg');
+      photos[id] = data.buffer.asUint8List(
+        data.offsetInBytes,
+        data.lengthInBytes,
+      );
+      rows.firstWhere((row) => row['id'] == id)['photo_path'] = id;
+    }
+  }
 
   Map<String, dynamic> _recipe(
     String id,
@@ -277,3 +297,9 @@ class PreviewRecipes implements RecipeDataSource, RecommendationRepository {
   @override
   Future<Uint8List> downloadPhoto(String path) async => photos[path]!;
 }
+
+const previewPhotoCredits = <String, String>{
+  'tomato-eggs': 'Illustrative photo: Hunan cuisine, stir-fried tomato with eggs\nHuangdan2060 · CC BY 3.0\nhttps://commons.wikimedia.org/wiki/File:Hunan_cuisine,_stir-fried_tomato_with_eggs.jpg\nhttps://creativecommons.org/licenses/by/3.0/\nDisplayed with a center crop.',
+  'spinach-rice': 'Illustrative photo: Spanakorizo (Las Siete Orillas project) (2)\nEl Mono Español · CC BY-SA 4.0\nhttps://commons.wikimedia.org/wiki/File:Σπανακόρυζο_Spanakorizo_(Las_Siete_Orillas_project)_(2).jpg\nhttps://creativecommons.org/licenses/by-sa/4.0/\nDisplayed with a center crop under the same license.',
+  'omelette': 'Illustrative photo: Egg and spinach breakfast omelet 2\nKurt Kaiser · CC0 1.0\nhttps://commons.wikimedia.org/wiki/File:Egg_and_spinach_breakfast_omelet_2.jpg\nhttps://creativecommons.org/publicdomain/zero/1.0/\nDisplayed with a center crop.',
+};

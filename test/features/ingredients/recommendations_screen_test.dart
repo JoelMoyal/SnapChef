@@ -105,7 +105,7 @@ void main() {
     expect(find.byType(Chip), findsNothing);
     expect(find.bySemanticsLabel('Ready to cook, 1 recipe'), findsOneWidget);
     expect(
-      find.bySemanticsLabel('Missing some ingredients, 2 recipes'),
+      find.bySemanticsLabel('With a few extras, 2 recipes'),
       findsOneWidget,
     );
     expect(_cardTitles(tester), ['Shakshuka', 'Tomato rice', 'Pancakes']);

@@ -6,7 +6,7 @@ import '../../../core/models/ingredient.dart';
 import '../../../core/widgets/adaptive.dart';
 import '../../../theme.dart';
 import '../../accounts/presentation/preferences_screen.dart';
-import '../../recipes/presentation/recipe_page.dart' show RecipeThumbnail;
+import '../../recipes/presentation/recipe_page.dart' show RecipeCover;
 import '../application/ingredient_providers.dart';
 import '../application/recommendation_engine.dart';
 import '../application/recommendation_providers.dart';
@@ -19,7 +19,7 @@ import 'recommended_recipe_screen.dart';
 /// ingredient is on the list first, then fewest missing. Recipes that clash with the user's food preferences
 /// are left out, and the empty state says when that happened. Recipes the
 /// user can cook now come first under "Ready to cook"; the rest keep their
-/// order under "Missing some ingredients".
+/// order under "With a few extras".
 class RecommendationsScreen extends ConsumerWidget {
   const RecommendationsScreen({super.key});
 
@@ -101,7 +101,11 @@ class _Results extends ConsumerWidget {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
       children: [
-        _Pantry(ingredients: ingredients),
+        if (matches.isNotEmpty) ...[
+          Text('What you can cook', style: theme.textTheme.headlineLarge),
+          const SizedBox(height: 4),
+        ],
+        _IngredientSummary(ingredients: ingredients),
         if (!results.preferencesApplied)
           Card(
             margin: const EdgeInsets.only(top: 12),
@@ -182,10 +186,7 @@ class _Results extends ConsumerWidget {
             for (final match in ready) _MatchCard(match: match),
           ],
           if (shopping.isNotEmpty) ...[
-            _SectionHeader(
-              title: 'Missing some ingredients',
-              count: shopping.length,
-            ),
+            _SectionHeader(title: 'With a few extras', count: shopping.length),
             for (final match in shopping) _MatchCard(match: match),
           ],
           if (results.hiddenByPreferences > 0)
@@ -197,6 +198,8 @@ class _Results extends ConsumerWidget {
               ),
             ),
         ],
+        const SizedBox(height: 24),
+        const _Pantry(),
         const SizedBox(height: 16),
         Text(
           'Allergen filters use what recipe authors declare and ingredient '
@@ -210,10 +213,8 @@ class _Results extends ConsumerWidget {
   }
 }
 
-/// The ingredients being cooked with, a way back to edit them, and the
-/// pantry staples switch, grouped in one card.
-class _Pantry extends ConsumerWidget {
-  const _Pantry({required this.ingredients});
+class _IngredientSummary extends ConsumerWidget {
+  const _IngredientSummary({required this.ingredients});
 
   final List<Ingredient> ingredients;
 
@@ -229,7 +230,9 @@ class _Pantry extends ConsumerWidget {
             Expanded(
               child: Text(
                 'Using ${ingredients.length} ${ingredients.length == 1 ? 'ingredient' : 'ingredients'}',
-                style: theme.textTheme.titleMedium,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
             TextButton(
@@ -238,6 +241,29 @@ class _Pantry extends ConsumerWidget {
             ),
           ],
         ),
+        if (staples)
+          Text(
+            'Plus salt, pepper, oil and water',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Secondary settings follow the recipes, keeping food above the fold.
+class _Pantry extends ConsumerWidget {
+  const _Pantry();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final staples = ref.watch(assumePantryStaplesProvider);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
         ExpansionTile(
           tilePadding: EdgeInsets.zero,
           childrenPadding: const EdgeInsets.only(bottom: 8),
@@ -315,7 +341,7 @@ class _SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 24, 4, 10),
+      padding: const EdgeInsets.fromLTRB(0, 20, 0, 12),
       child: Semantics(
         header: true,
         label: '$title, ${_recipes(count)}',
@@ -354,70 +380,89 @@ class _MatchCard extends StatelessWidget {
     final theme = Theme.of(context);
     final recipe = match.recipe;
     final ready = match.missingCount == 0;
-    return Container(
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: BrandColors.separator)),
-      ),
-      child: InkWell(
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => RecommendedRecipeScreen(match: match),
-          ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Material(
+        color: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: BrandColors.separator),
         ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 18),
-          child: Row(
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => RecommendedRecipeScreen(match: match),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              RecipeThumbnail(path: recipe.photoPath, size: 56),
-              Expanded(
+              RecipeCover(path: recipe.photoPath, showCredit: false),
+              Padding(
+                padding: const EdgeInsets.all(18),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      recipe.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
+                    Text(recipe.title, style: theme.textTheme.titleLarge),
+                    const SizedBox(height: 6),
                     Text(
                       '${recipe.mealType} · ${recipe.cuisine}',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    if (ready)
-                      Text(
-                        'You have everything',
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: BrandColors.greenText,
-                        ),
-                      )
-                    else
-                      Text(
-                        'Missing: ${match.missing.join(', ')}',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyMedium,
+                    const SizedBox(height: 16),
+                    Semantics(
+                      label:
+                          'You have ${match.matchedCount} of ${match.matchedCount + match.missingCount} ingredients',
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Icon(
+                              ready
+                                  ? Icons.check_circle_outline
+                                  : Icons.add_circle_outline,
+                              size: 18,
+                              color: ready
+                                  ? BrandColors.greenText
+                                  : BrandColors.orangeText,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              ready
+                                  ? 'You have everything'
+                                  : 'Missing: ${match.missing.join(', ')}',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: ready
+                                    ? BrandColors.greenText
+                                    : BrandColors.orangeText,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Divider(height: 1),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'View recipe',
+                            style: theme.textTheme.labelLarge,
+                          ),
+                        ),
+                        const Icon(Icons.arrow_forward, size: 18),
+                      ],
+                    ),
                   ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              Semantics(
-                label:
-                    'You have ${match.matchedCount} of ${match.matchedCount + match.missingCount} ingredients',
-                child: Icon(
-                  adaptiveIcon(
-                    context,
-                    Icons.chevron_right,
-                    CupertinoIcons.chevron_forward,
-                  ),
-                  size: 18,
-                  color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
             ],

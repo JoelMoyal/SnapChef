@@ -68,22 +68,10 @@ class RecipePage extends ConsumerWidget {
           if (photo != null && photo.trim().isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: 16),
-              child: ref
-                  .watch(recipePhotoProvider(photo))
-                  .when(
-                    loading: () => const LinearProgressIndicator(),
-                    error: (_, _) => const SizedBox.shrink(),
-                    data: (bytes) => ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: Image.memory(
-                        bytes,
-                        height: 180,
-                        width: double.infinity,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                      ),
-                    ),
-                  ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: RecipeCover(path: photo),
+              ),
             ),
           Text(recipe.title, style: theme.textTheme.headlineLarge),
           const SizedBox(height: 4),
@@ -366,6 +354,76 @@ class _SaveButtonState extends ConsumerState<_SaveButton> {
       ),
       label: Text(isSaved ? 'Saved' : 'Save recipe'),
     );
+  }
+}
+
+/// A wide recipe photo. Missing or unreadable photos take no space.
+class RecipeCover extends ConsumerWidget {
+  const RecipeCover({super.key, this.path, this.showCredit = true});
+
+  final String? path;
+  final bool showCredit;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final path = this.path;
+    if (path == null || path.trim().isEmpty) return const SizedBox.shrink();
+    final credit = ref.watch(recipePhotoCreditProvider(path));
+    return ref
+        .watch(recipePhotoProvider(path))
+        .when(
+          loading: () => const SizedBox.shrink(),
+          error: (_, _) => const SizedBox.shrink(),
+          data: (bytes) => Image.memory(
+            bytes,
+            width: double.infinity,
+            fit: BoxFit.cover,
+            excludeFromSemantics: true,
+            frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+              if (frame == null && !wasSynchronouslyLoaded) {
+                return const SizedBox.shrink();
+              }
+              return AspectRatio(
+                aspectRatio: 16 / 9,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    child,
+                    if (credit != null && showCredit)
+                      Positioned(
+                        bottom: 4,
+                        right: 4,
+                        child: IconButton.filledTonal(
+                          tooltip: 'Photo credit',
+                          style: IconButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            foregroundColor: BrandColors.ink,
+                          ),
+                          icon: const Icon(Icons.info_outline, size: 18),
+                          onPressed: () => showDialog<void>(
+                            context: context,
+                            builder: (context) => AlertDialog(
+                              title: const Text('Photo credit'),
+                              content: SingleChildScrollView(
+                                child: SelectableText(credit),
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(context),
+                                  child: const Text('Close'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            },
+            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+          ),
+        );
   }
 }
 
