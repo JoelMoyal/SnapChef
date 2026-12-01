@@ -47,6 +47,11 @@ this code; a link alone won't work.
 If **Confirm email** is on (Authentication → Sign In / Providers → Email),
 new users see "check your email" before they can log in.
 
+**Continue as guest** needs **Allow anonymous sign-ins** turned on
+(Authentication → Sign In / Providers). Guests get a session without an email,
+so scanning and recipes work for them, but their data is gone once they leave
+guest mode. With the setting off, the button says guest mode isn't available.
+
 ## 3. Edge Functions
 
 These need the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started)

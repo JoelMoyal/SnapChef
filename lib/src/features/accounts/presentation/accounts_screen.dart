@@ -24,13 +24,30 @@ class AccountsScreen extends ConsumerWidget {
     if (confirmed) await ref.read(authRepositoryProvider).logOut();
   }
 
+  /// A guest session can't be reopened, so leaving it loses its data.
+  Future<void> _leaveGuestMode(BuildContext context, WidgetRef ref) async {
+    final confirmed = await confirm(
+      context,
+      title: 'Leave guest mode?',
+      message:
+          'Your ingredients, saved recipes and food preferences from guest '
+          'mode will be lost. You can then create an account or log in.',
+      confirmLabel: 'Leave guest mode',
+      destructive: true,
+    );
+    if (confirmed) await ref.read(authRepositoryProvider).logOut();
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final user = ref.watch(authStateProvider).valueOrNull;
+    final guest = user?.isGuest ?? false;
     final name = user == null
         ? ''
+        : guest
+        ? 'Guest'
         : '${user.firstName} ${user.lastName}'.trim();
     final initials = name
         .split(' ')
@@ -57,7 +74,7 @@ class AccountsScreen extends ConsumerWidget {
                 radius: 28,
                 backgroundColor: colors.primaryContainer,
                 foregroundColor: colors.onPrimaryContainer,
-                child: initials.isEmpty
+                child: guest || initials.isEmpty
                     ? const Icon(Icons.person_outline)
                     : Text(initials, style: theme.textTheme.titleMedium),
               ),
@@ -69,7 +86,9 @@ class AccountsScreen extends ConsumerWidget {
                     if (name.isNotEmpty)
                       Text(name, style: theme.textTheme.titleMedium),
                     Text(
-                      user.email,
+                      guest
+                          ? 'You’re using SnapChef without an account.'
+                          : user.email,
                       style: TextStyle(color: colors.onSurfaceVariant),
                     ),
                   ],
@@ -98,18 +117,32 @@ class AccountsScreen extends ConsumerWidget {
                     Navigator.of(context).push(PreferencesScreen.route()),
               ),
               const Divider(height: 1, indent: 56),
-              ListTile(
-                leading: Icon(
-                  adaptiveIcon(
-                    context,
-                    Icons.logout,
-                    CupertinoIcons.square_arrow_right,
+              if (guest)
+                ListTile(
+                  leading: Icon(
+                    adaptiveIcon(
+                      context,
+                      Icons.person_add_alt,
+                      CupertinoIcons.person_badge_plus,
+                    ),
                   ),
-                  color: colors.error,
+                  title: const Text('Create account or log in'),
+                  trailing: chevron,
+                  onTap: () => _leaveGuestMode(context, ref),
+                )
+              else
+                ListTile(
+                  leading: Icon(
+                    adaptiveIcon(
+                      context,
+                      Icons.logout,
+                      CupertinoIcons.square_arrow_right,
+                    ),
+                    color: colors.error,
+                  ),
+                  title: Text('Log out', style: TextStyle(color: colors.error)),
+                  onTap: () => _logOut(context, ref),
                 ),
-                title: Text('Log out', style: TextStyle(color: colors.error)),
-                onTap: () => _logOut(context, ref),
-              ),
             ],
           ),
         ),
