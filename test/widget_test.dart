@@ -61,6 +61,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('Type ingredients'));
+    await tester.pumpAndSettle();
+
     // A half-typed ingredient on the Ingredients tab.
     await tester.enterText(
       find.widgetWithText(TextField, 'Add an ingredient'),

@@ -59,6 +59,9 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 }
 
 Future<void> _type(WidgetTester tester, String text) async {
+  if (find.widgetWithText(TextField, 'Add an ingredient').evaluate().isEmpty) {
+    await _tap(tester, find.text('Type ingredients'));
+  }
   await tester.enterText(
     find.widgetWithText(TextField, 'Add an ingredient'),
     text,
@@ -67,7 +70,7 @@ Future<void> _type(WidgetTester tester, String text) async {
   await tester.pumpAndSettle();
 }
 
-Finder _chip(String name) => find.widgetWithText(InputChip, name);
+Finder _chip(String name) => find.widgetWithText(ListTile, name);
 
 FilledButton _button(WidgetTester tester, String label) =>
     tester.widget<FilledButton>(
@@ -75,12 +78,15 @@ FilledButton _button(WidgetTester tester, String label) =>
     );
 
 void main() {
-  testWidgets('starts with photo buttons and manual entry', (tester) async {
+  testWidgets('starts with photo capture and optional manual entry', (
+    tester,
+  ) async {
     await _pumpScreen(tester);
 
     expect(find.text('Take photo'), findsOneWidget);
     expect(find.text('Choose photo'), findsOneWidget);
-    expect(find.widgetWithText(TextField, 'Add an ingredient'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Add an ingredient'), findsNothing);
+    expect(find.text('Type ingredients'), findsOneWidget);
     expect(find.textContaining('Nothing here yet'), findsOneWidget);
     expect(_button(tester, 'Find recipes').onPressed, isNull);
   });
@@ -129,10 +135,7 @@ void main() {
     expect(find.text('Your ingredients (5)'), findsOneWidget);
 
     await _tap(tester, find.text('Find recipes'));
-    expect(find.text('Cooking with'), findsOneWidget);
-    for (final name in ['Garlic', 'Spinach', 'Tomato', 'Duck egg', 'Onion']) {
-      expect(find.widgetWithText(Chip, name), findsOneWidget);
-    }
+    expect(find.text('Using 5 ingredients'), findsOneWidget);
     expect(find.text('Spinach omelette'), findsOneWidget);
     expect(find.text('Missing: eggs'), findsOneWidget);
   });
@@ -200,6 +203,7 @@ void main() {
 
   testWidgets('quick add puts a common ingredient on the list', (tester) async {
     await _pumpScreen(tester);
+    await _tap(tester, find.text('Type ingredients'));
     expect(find.widgetWithText(ActionChip, 'Eggs'), findsOneWidget);
 
     await _tap(tester, find.widgetWithText(ActionChip, 'Eggs'));
@@ -228,7 +232,7 @@ void main() {
     await _pumpScreen(tester);
     // Focus the field, then bring up the keyboard: a phone screen 900 points
     // tall with 300 covered.
-    await _tap(tester, find.widgetWithText(TextField, 'Add an ingredient'));
+    await _tap(tester, find.text('Type ingredients'));
     tester.view
       ..physicalSize = const Size(1179, 2700)
       ..viewInsets = const FakeViewPadding(bottom: 900);
