@@ -459,49 +459,72 @@ class _ScanCard extends StatelessWidget {
         child: _ScanningPhoto(photo: photo),
       );
     }
-    final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Snap your ingredients.', style: theme.textTheme.headlineLarge),
-        const SizedBox(height: 10),
-        Text(
-          'Take a photo of what you have. Find something good to cook.',
-          style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-        ),
-        const SizedBox(height: 24),
-        FilledButton.icon(
-          style: FilledButton.styleFrom(
-            backgroundColor: BrandColors.ink,
-            foregroundColor: Colors.white,
-            minimumSize: const Size.fromHeight(64),
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
-          ),
-          onPressed: onTakePhoto,
-          icon: Icon(
-            adaptiveIcon(
-              context,
-              Icons.photo_camera_outlined,
-              CupertinoIcons.camera,
+        ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: ColoredBox(
+            color: BrandColors.orange,
+            child: CustomPaint(
+              foregroundPainter: const _Viewfinder(color: Color(0x591A1A1A)),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(28, 30, 28, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'What’s in your kitchen?',
+                      style: Theme.of(context).textTheme.headlineLarge
+                          ?.copyWith(color: BrandColors.ink),
+                    ),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'Snap your fridge, pantry or groceries. We’ll list what we see.',
+                      style: TextStyle(color: BrandColors.ink),
+                    ),
+                    const SizedBox(height: 24),
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: BrandColors.ink,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size.fromHeight(64),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 18,
+                        ),
+                      ),
+                      onPressed: onTakePhoto,
+                      icon: Icon(
+                        adaptiveIcon(
+                          context,
+                          Icons.photo_camera_outlined,
+                          CupertinoIcons.camera,
+                        ),
+                        size: 26,
+                      ),
+                      label: const Text('Take photo'),
+                    ),
+                    const SizedBox(height: 8),
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: BrandColors.ink,
+                        side: const BorderSide(color: BrandColors.ink),
+                        minimumSize: const Size.fromHeight(48),
+                      ),
+                      onPressed: onChoosePhoto,
+                      child: const Text('Choose photo'),
+                    ),
+                  ],
+                ),
+              ),
             ),
-            size: 26,
           ),
-          label: const Text('Take photo'),
         ),
         const SizedBox(height: 6),
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 12,
-          children: [
-            TextButton(
-              onPressed: onChoosePhoto,
-              child: const Text('Choose photo'),
-            ),
-            TextButton(
-              onPressed: onTypeIngredients,
-              child: const Text('Type ingredients'),
-            ),
-          ],
+        TextButton(
+          onPressed: onTypeIngredients,
+          child: const Text('Type ingredients'),
         ),
       ],
     );
