@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -101,7 +99,7 @@ class _Results extends ConsumerWidget {
     ];
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
       children: [
         _Pantry(ingredients: ingredients),
         if (!results.preferencesApplied)
@@ -222,64 +220,48 @@ class _Pantry extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    final staples = ref.watch(assumePantryStaplesProvider);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Cooking with',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                TextButton.icon(
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: Icon(
-                    adaptiveIcon(
-                      context,
-                      Icons.edit_outlined,
-                      CupertinoIcons.pencil,
-                    ),
-                  ),
-                  label: const Text('Edit'),
-                ),
-              ],
-            ),
-            if (ingredients.isNotEmpty) ...[
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final ingredient in ingredients)
-                    Chip(
-                      label: Text(ingredient.name),
-                      visualDensity: VisualDensity.compact,
-                      backgroundColor: BrandColors.orange.withValues(
-                        alpha: 0.12,
-                      ),
-                      side: BorderSide.none,
-                      shape: const StadiumBorder(),
-                    ),
-                ],
+            Expanded(
+              child: Text(
+                'Using ${ingredients.length} ${ingredients.length == 1 ? 'ingredient' : 'ingredients'}',
+                style: theme.textTheme.titleMedium,
               ),
-              const SizedBox(height: 8),
-            ],
-            const Divider(),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Edit'),
+            ),
+          ],
+        ),
+        ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          childrenPadding: const EdgeInsets.only(bottom: 8),
+          shape: const Border(),
+          collapsedShape: const Border(),
+          title: Text('Pantry staples', style: theme.textTheme.bodyMedium),
+          subtitle: Text(
+            staples
+                ? 'Salt, pepper, oil and water included'
+                : 'Only your listed ingredients',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          children: [
             _StaplesSwitch(
-              value: ref.watch(assumePantryStaplesProvider),
+              value: staples,
               onChanged: (value) =>
                   ref.read(assumePantryStaplesProvider.notifier).state = value,
             ),
           ],
         ),
-      ),
+        const Divider(),
+      ],
     );
   }
 }
@@ -372,9 +354,10 @@ class _MatchCard extends StatelessWidget {
     final theme = Theme.of(context);
     final recipe = match.recipe;
     final ready = match.missingCount == 0;
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      clipBehavior: Clip.antiAlias,
+    return Container(
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: BrandColors.separator)),
+      ),
       child: InkWell(
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
@@ -382,15 +365,10 @@ class _MatchCard extends StatelessWidget {
           ),
         ),
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.symmetric(vertical: 18),
           child: Row(
             children: [
-              RecipeThumbnail(
-                path: recipe.photoPath,
-                mealType: recipe.mealType,
-                size: 72,
-              ),
-              const SizedBox(width: 14),
+              RecipeThumbnail(path: recipe.photoPath, size: 56),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -423,15 +401,24 @@ class _MatchCard extends StatelessWidget {
                         'Missing: ${match.missing.join(', ')}',
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall,
+                        style: theme.textTheme.bodyMedium,
                       ),
                   ],
                 ),
               ),
               const SizedBox(width: 12),
-              _CoverageRing(
-                have: match.matchedCount,
-                total: match.matchedCount + match.missingCount,
+              Semantics(
+                label:
+                    'You have ${match.matchedCount} of ${match.matchedCount + match.missingCount} ingredients',
+                child: Icon(
+                  adaptiveIcon(
+                    context,
+                    Icons.chevron_right,
+                    CupertinoIcons.chevron_forward,
+                  ),
+                  size: 18,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
             ],
           ),
@@ -441,93 +428,6 @@ class _MatchCard extends StatelessWidget {
   }
 }
 
-/// A ring that fills as more of a recipe's ingredients are on hand, with
-/// "2/3" inside, or a green check when nothing is missing.
-class _CoverageRing extends StatelessWidget {
-  const _CoverageRing({required this.have, required this.total});
-
-  final int have;
-  final int total;
-
-  @override
-  Widget build(BuildContext context) {
-    final complete = have >= total;
-    final color = complete ? BrandColors.green : BrandColors.orange;
-    final ring = SizedBox.square(
-      dimension: 46,
-      child: CustomPaint(
-        painter: _RingPainter(
-          progress: total == 0 ? 1 : have / total,
-          color: color,
-        ),
-        child: Center(
-          child: complete
-              ? Icon(
-                  adaptiveIcon(
-                    context,
-                    Icons.check_rounded,
-                    CupertinoIcons.checkmark_alt,
-                  ),
-                  size: 22,
-                  color: BrandColors.greenText,
-                )
-              : Text(
-                  '$have/$total',
-                  style: Theme.of(context).textTheme.labelMedium
-                      ?.copyWith(fontWeight: FontWeight.w700),
-                ),
-        ),
-      ),
-    );
-    // The card already says "You have everything" in words.
-    if (complete) return ExcludeSemantics(child: ring);
-    return Semantics(
-      label: 'You have $have of $total ingredients',
-      excludeSemantics: true,
-      child: ring,
-    );
-  }
-}
-
-class _RingPainter extends CustomPainter {
-  const _RingPainter({required this.progress, required this.color});
-
-  final double progress;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const stroke = 4.5;
-    final rect = (Offset.zero & size).deflate(stroke / 2);
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
-      ..strokeCap = StrokeCap.round;
-    canvas.drawArc(
-      rect,
-      0,
-      2 * math.pi,
-      false,
-      paint..color = color.withValues(alpha: 0.18),
-    );
-    if (progress > 0) {
-      canvas.drawArc(
-        rect,
-        -math.pi / 2,
-        2 * math.pi * progress,
-        false,
-        paint..color = color,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_RingPainter old) =>
-      old.progress != progress || old.color != color;
-}
-
-/// An empty or error state: an icon in a soft orange circle, a title, a
-/// line of explanation and what to do next.
 class _Message extends StatelessWidget {
   const _Message({
     required this.icon,

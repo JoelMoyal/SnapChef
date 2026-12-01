@@ -87,9 +87,16 @@ class _HomeShellState extends State<HomeShell> {
       ),
       bottomNavigationBar: ios
           ? CupertinoTabBar(
+              height:
+                  50 +
+                  (MediaQuery.textScalerOf(context).scale(11) - 11).clamp(
+                        0,
+                        44,
+                      ) *
+                      2,
               currentIndex: _index,
               onTap: _select,
-              activeColor: BrandColors.orange,
+              activeColor: BrandColors.orangeText,
               items: [
                 for (final tab in _tabs)
                   BottomNavigationBarItem(

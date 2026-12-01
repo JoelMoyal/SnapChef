@@ -65,7 +65,7 @@ class RecipePage extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
-          if (photo != null)
+          if (photo != null && photo.trim().isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: 16),
               child: ref
@@ -77,14 +77,15 @@ class RecipePage extends ConsumerWidget {
                       borderRadius: BorderRadius.circular(12),
                       child: Image.memory(
                         bytes,
-                        height: 220,
+                        height: 180,
+                        width: double.infinity,
                         fit: BoxFit.cover,
                         errorBuilder: (_, _, _) => const SizedBox.shrink(),
                       ),
                     ),
                   ),
             ),
-          Text(recipe.title, style: theme.textTheme.headlineSmall),
+          Text(recipe.title, style: theme.textTheme.headlineLarge),
           const SizedBox(height: 4),
           Text(
             [
@@ -127,23 +128,10 @@ class RecipePage extends ConsumerWidget {
           const SizedBox(height: 20),
           Text('Ingredients', style: theme.textTheme.titleLarge),
           const SizedBox(height: 8),
-          Card(
-            margin: EdgeInsets.zero,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Column(
-                children: [
-                  for (final (i, line) in recipe.ingredients.indexed) ...[
-                    if (i > 0) const Divider(height: 1),
-                    _IngredientRow(
-                      label: line.label,
-                      status: match?.statuses[i],
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
+          for (final (i, line) in recipe.ingredients.indexed) ...[
+            _IngredientRow(label: line.label, status: match?.statuses[i]),
+            const Divider(height: 1),
+          ],
           if (match != null && match.missingCount > 0)
             Align(
               alignment: Alignment.centerLeft,
@@ -164,16 +152,21 @@ class RecipePage extends ConsumerWidget {
           const SizedBox(height: 8),
           for (final (i, step) in recipe.steps.indexed)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
+              padding: const EdgeInsets.symmetric(vertical: 12),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  CircleAvatar(
-                    radius: 12,
-                    child: Text('${i + 1}', style: theme.textTheme.labelMedium),
+                  SizedBox(
+                    width: 24,
+                    child: Text(
+                      '${i + 1}',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: BrandColors.orangeText,
+                      ),
+                    ),
                   ),
                   const SizedBox(width: 12),
-                  Expanded(child: Text(step)),
+                  Expanded(child: Text(step, style: theme.textTheme.bodyLarge)),
                 ],
               ),
             ),
@@ -193,7 +186,7 @@ class RecipePage extends ConsumerWidget {
   }
 }
 
-/// "You have 2 of 4 ingredients" with a progress bar.
+/// A plain-language availability summary, separate from allergen information.
 class _Coverage extends StatelessWidget {
   const _Coverage({required this.match});
 
@@ -202,20 +195,24 @@ class _Coverage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final total = match.matchedCount + match.missingCount;
-    return Column(
+    final ready = match.missingCount == 0;
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          match.missingCount == 0
-              ? 'You have everything you need'
-              : 'You have ${match.matchedCount} of $total ingredients',
-          style: Theme.of(context).textTheme.titleMedium,
+        Icon(
+          ready ? Icons.check_circle_outline : Icons.shopping_basket_outlined,
+          size: 21,
+          color: ready ? BrandColors.greenText : BrandColors.orangeText,
         ),
-        const SizedBox(height: 8),
-        LinearProgressIndicator(
-          value: total == 0 ? 1 : match.matchedCount / total,
-          minHeight: 6,
-          borderRadius: BorderRadius.circular(3),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            ready
+                ? 'You have everything you need'
+                : 'You have ${match.matchedCount} of $total ingredients',
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(color: ready ? BrandColors.greenText : null),
+          ),
         ),
       ],
     );
@@ -280,7 +277,7 @@ class _IngredientRow extends StatelessWidget {
       ),
       IngredientStatus.have => (
         ios ? CupertinoIcons.checkmark_circle_fill : Icons.check_circle,
-        BrandColors.orangeText,
+        BrandColors.greenText,
         'You have',
       ),
       IngredientStatus.staple => (
@@ -296,18 +293,18 @@ class _IngredientRow extends StatelessWidget {
     };
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      dense: true,
+      titleTextStyle: Theme.of(context).textTheme.bodyLarge,
       leading: Icon(icon, color: color, size: status == null ? 8 : null),
       minLeadingWidth: status == null ? 8 : null,
       title: Text(label),
-      trailing: note == null
+      subtitle: note == null
           ? null
-          : Text(note, style: TextStyle(color: color)),
+          : Text(note, style: TextStyle(color: color, fontSize: 13)),
     );
   }
 }
 
-/// Bookmarks the recipe in the Recipes tab's Saved list.
+/// Bookmarks the recipe in the My recipes collection's Saved list.
 class _SaveButton extends ConsumerStatefulWidget {
   const _SaveButton({required this.recipeId});
 
@@ -337,7 +334,7 @@ class _SaveButtonState extends ConsumerState<_SaveButton> {
         ..showSnackBar(
           SnackBar(
             content: Text(
-              saved ? 'Removed from Saved' : 'Saved to Recipes › Saved',
+              saved ? 'Removed from Saved' : 'Saved to Recipes › My recipes',
             ),
           ),
         );
@@ -360,7 +357,7 @@ class _SaveButtonState extends ConsumerState<_SaveButton> {
       );
     }
     final isSaved = saved.valueOrNull ?? false;
-    return FilledButton.tonalIcon(
+    return TextButton.icon(
       onPressed: _busy || !saved.hasValue ? null : () => _toggle(isSaved),
       icon: Icon(
         useCupertino(context)
@@ -372,63 +369,43 @@ class _SaveButtonState extends ConsumerState<_SaveButton> {
   }
 }
 
-/// A recipe's photo, or a tile with an icon for its meal type when there is
-/// no photo, so lists don't repeat one identical icon.
+/// Real recipe photography only. Missing photos leave a clean text row.
+/// The trailing gap belongs to the image so it also disappears on failure.
 class RecipeThumbnail extends ConsumerWidget {
-  const RecipeThumbnail({
-    super.key,
-    this.path,
-    this.mealType = '',
-    this.size = 56,
-  });
+  const RecipeThumbnail({super.key, this.path, this.size = 56});
 
   final String? path;
-  final String mealType;
   final double size;
-
-  static IconData iconFor(String mealType) => switch (mealType) {
-    'Breakfast' => Icons.egg_alt_outlined,
-    'Lunch' => Icons.lunch_dining_outlined,
-    'Dinner' => Icons.dinner_dining_outlined,
-    'Snack' => Icons.cookie_outlined,
-    'Dessert' => Icons.cake_outlined,
-    _ => Icons.restaurant_menu,
-  };
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colors = Theme.of(context).colorScheme;
-    final placeholder = Container(
-      width: size,
-      height: size,
-      color: colors.primary.withValues(alpha: 0.14),
-      child: Icon(
-        iconFor(mealType),
-        color: BrandColors.orangeText,
-        size: size * 0.5,
-      ),
-    );
     final path = this.path;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(10),
-      child: path == null
-          ? placeholder
-          : ref
-                .watch(recipePhotoProvider(path))
-                .when(
-                  loading: () => SizedBox.square(
-                    dimension: size,
-                    child: ColoredBox(color: colors.surfaceContainerHighest),
-                  ),
-                  error: (_, _) => placeholder,
-                  data: (bytes) => Image.memory(
-                    bytes,
-                    width: size,
-                    height: size,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => placeholder,
-                  ),
+    if (path == null || path.trim().isEmpty) return const SizedBox.shrink();
+    return ref
+        .watch(recipePhotoProvider(path))
+        .when(
+          loading: () => const SizedBox.shrink(),
+          error: (_, _) => const SizedBox.shrink(),
+          data: (bytes) => Image.memory(
+            bytes,
+            width: size,
+            height: size,
+            fit: BoxFit.cover,
+            excludeFromSemantics: true,
+            frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+              if (frame == null && !wasSynchronouslyLoaded) {
+                return const SizedBox.shrink();
+              }
+              return Padding(
+                padding: const EdgeInsets.only(right: 14),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: child,
                 ),
-    );
+              );
+            },
+            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+          ),
+        );
   }
 }

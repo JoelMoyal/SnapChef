@@ -101,8 +101,8 @@ void main() {
   ) async {
     await _pump(tester);
 
-    expect(find.text('Cooking with'), findsOneWidget);
-    expect(find.widgetWithText(Chip, 'Tomato'), findsOneWidget);
+    expect(find.text('Using 3 ingredients'), findsOneWidget);
+    expect(find.byType(Chip), findsNothing);
     expect(find.bySemanticsLabel('Ready to cook, 1 recipe'), findsOneWidget);
     expect(
       find.bySemanticsLabel('Missing some ingredients, 2 recipes'),
@@ -122,6 +122,7 @@ void main() {
   testWidgets('counting pantry staples as missing re-ranks', (tester) async {
     await _pump(tester);
 
+    await _tap(tester, find.text('Pantry staples'));
     await _tap(tester, find.text('I have salt, pepper, oil and water'));
 
     expect(recipes.loads, 1, reason: 'the switch re-ranks without reloading');
@@ -235,6 +236,6 @@ void main() {
 
     expect(_bookmarks.bookmarked, {'shakshuka'});
     expect(find.text('Saved'), findsOneWidget);
-    expect(find.text('Saved to Recipes › Saved'), findsOneWidget);
+    expect(find.text('Saved to Recipes › My recipes'), findsOneWidget);
   });
 }
