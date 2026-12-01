@@ -21,11 +21,13 @@ class WelcomeScreen extends StatelessWidget {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const SnapChefLogo(size: 40),
-                    const SizedBox(height: 12),
+                    const SnapChefLogo(size: 40, vertical: true),
+                    const SizedBox(height: 16),
                     Text(
                       'Snap your ingredients. Get recipes you can cook tonight.',
-                      style: text.bodyLarge,
+                      style: text.bodyLarge?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                       textAlign: TextAlign.center,
                     ),
                   ],
