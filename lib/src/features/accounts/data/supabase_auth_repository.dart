@@ -66,6 +66,17 @@ class SupabaseAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<AppUser> continueAsGuest() async {
+    try {
+      // Needs "Allow anonymous sign-ins" in the Supabase Auth settings.
+      final response = await _auth.signInAnonymously();
+      return _toAppUser(response.user)!;
+    } catch (error) {
+      throw _map(error);
+    }
+  }
+
+  @override
   Future<void> logOut() => _auth.signOut();
 
   @override
@@ -110,6 +121,7 @@ class SupabaseAuthRepository implements AuthRepository {
       'user_already_exists' || 'email_exists' => AuthError.emailInUse,
       'weak_password' => AuthError.weakPassword,
       'otp_expired' => AuthError.invalidCode,
+      'anonymous_provider_disabled' => AuthError.guestUnavailable,
       _ => AuthError.network,
     });
   }
@@ -129,6 +141,7 @@ class SupabaseAuthRepository implements AuthRepository {
       lastName:
           meta['last_name'] as String? ??
           (space == -1 ? '' : fullName.substring(space + 1)),
+      isGuest: user.isAnonymous,
     );
   }
 }
