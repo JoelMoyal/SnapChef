@@ -96,7 +96,8 @@ void main() {
     await tester.tap(find.text('Take photo'));
     await tester.pump();
     expect(find.text('Finding ingredients…'), findsOneWidget);
-    expect(_button(tester, 'Take photo').onPressed, isNull);
+    // The photo fills the scan card, so it can't be started twice.
+    expect(find.text('Take photo'), findsNothing);
 
     repo.gate!.complete();
     await tester.pumpAndSettle();
