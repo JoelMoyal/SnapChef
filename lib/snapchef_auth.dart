@@ -5,6 +5,8 @@ import 'recovery.dart';
 
 const snapOrange = Color.fromARGB(255, 241, 118, 61);
 
+
+/// Lets new users create an account and pick optional dietary preferences
 class RegistrationPage extends StatefulWidget {
   const RegistrationPage({super.key});
 
@@ -33,6 +35,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
   }
 
   Future<void> _register() async {
+    // Ignore extra taps while a request is running and check the form before signing up
     if (_busy || !_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
     setState(() => _busy = true);
@@ -45,7 +48,9 @@ class _RegistrationPageState extends State<RegistrationPage> {
           'dietary_preferences': _preferences.toList(),
         },
       );
+      // The user may have left this screen while signup was running
       if (!mounted) return;
+      // When signup returns no session, send the user back to log in after confirming their email.
       if (response.session == null) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -64,7 +69,9 @@ class _RegistrationPageState extends State<RegistrationPage> {
     }
   }
 
-  InputDecoration _decoration(
+
+    // Give all registration fields the same styling, with room for a hint or visibility button.  
+    InputDecoration _decoration(
     String label,
     IconData icon, {
     Widget? suffix,
@@ -252,6 +259,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
                       style: TextStyle(color: Color(0xFF746258)),
                     ),
                     const SizedBox(height: 12),
+                    // Users can select multiple dietary options, and the buttons move to a new row when space runs out.
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
@@ -367,11 +375,13 @@ class _PreferencesPageState extends State<PreferencesPage> {
       _loadError = null;
     });
     try {
+      // Fill the form with the saved profile before letting the user edit it
       final row = await loadProfile();
       if (!mounted) return;
       setState(() {
         _name.text = row['full_name'] as String? ?? '';
         _other.text = row['other_allergens'] as String? ?? '';
+         // Replace each selection with the saved values so a reload clears stale choices
         for (final entry in {
           'cuisines': _cuisines,
           'allergens': _allergens,
@@ -407,7 +417,7 @@ class _PreferencesPageState extends State<PreferencesPage> {
     final accountId = backend.auth.currentUser?.id;
     if (accountId == null) return;
     FocusScope.of(context).unfocus();
-
+    // Ask for confirmation before requesting permanent deletion.
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -431,6 +441,7 @@ class _PreferencesPageState extends State<PreferencesPage> {
         ],
       ),
     );
+    // Check that the same account is still signed in after the dialog closes.
     if (!mounted ||
         confirmed != true ||
         _busy ||
@@ -460,6 +471,7 @@ class _PreferencesPageState extends State<PreferencesPage> {
         const SnackBar(content: Text('Your account has been deleted.')),
       );
     }
+    // Clear the session only if it still belongs to the deleted account
     if (backend.auth.currentUser?.id == accountId) {
       try {
         await backend.auth.signOut();
@@ -476,6 +488,7 @@ class _PreferencesPageState extends State<PreferencesPage> {
     super.dispose();
   }
 
+  // Use the same buttons for each group and keep track of which options are selected
   Widget _choices(List<String> items, Set<String> selected) => Wrap(
     spacing: 8,
     runSpacing: 8,
@@ -495,6 +508,8 @@ class _PreferencesPageState extends State<PreferencesPage> {
         .toList(),
   );
 
+
+  // Wait for a successful profile load before allowing edits to be saved
   Future<void> _finish() async {
     if (_busy || _loading || _loadError != null) return;
     if (_name.text.trim().isEmpty) {
@@ -505,6 +520,7 @@ class _PreferencesPageState extends State<PreferencesPage> {
     }
     FocusScope.of(context).unfocus();
     setState(() => _saving = true);
+      // Turn the selected sets into lists for the profile fields
     try {
       await saveProfile({
         'full_name': _name.text.trim(),
@@ -556,6 +572,7 @@ class _PreferencesPageState extends State<PreferencesPage> {
       backgroundColor: Colors.white,
       foregroundColor: snapOrange,
       surfaceTintColor: Colors.transparent,
+      // Show the status or retry screen until the preferences form is ready
     ),
     body: _deleting
         ? const Center(
@@ -772,7 +789,7 @@ class _PreferencesPageState extends State<PreferencesPage> {
           ),
   );
 }
-
+// Signs returning users in and links to password recovery and registration
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
   @override
@@ -792,7 +809,7 @@ class _LoginPageState extends State<LoginPage> {
     _password.dispose();
     super.dispose();
   }
-
+  // Check the form before sending credentials and block duplicate requests
   Future<void> _login() async {
     if (_busy || !_form.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
@@ -886,6 +903,7 @@ class _LoginPageState extends State<LoginPage> {
                     enableSuggestions: false,
                     autofillHints: const [AutofillHints.password],
                     textInputAction: TextInputAction.done,
+                    // Pressing Enter on the keyboard submits the login form
                     onFieldSubmitted: (_) => _login(),
                     decoration: InputDecoration(
                       labelText: 'Password',

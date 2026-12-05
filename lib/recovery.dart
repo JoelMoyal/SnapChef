@@ -13,6 +13,7 @@ class RecoveryCodePage extends StatefulWidget {
 class _RecoveryCodePageState extends State<RecoveryCodePage> {
   final _email = TextEditingController();
   final _code = TextEditingController();
+    // Once the code is sent, the page switches from sending to verifying
   bool _sent = false;
   bool _busy = false;
   @override
@@ -24,7 +25,9 @@ class _RecoveryCodePageState extends State<RecoveryCodePage> {
 
   Future<void> _submit() async {
     if (_busy) return;
+    // Ignore extra taps while a request is running
     if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(_email.text.trim()) ||
+    // Require a valid email and ask for the code only after it has been sent
         (_sent && _code.text.trim().isEmpty)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -38,6 +41,7 @@ class _RecoveryCodePageState extends State<RecoveryCodePage> {
     setState(() => _busy = true);
     try {
       if (_sent) {
+        // Check that the code belongs to this email and was issued for a password reset
         await backend.auth.verifyOTP(
           email: _email.text.trim(),
           token: _code.text.trim(),
@@ -73,6 +77,7 @@ class _RecoveryCodePageState extends State<RecoveryCodePage> {
             const SizedBox(height: 20),
             TextField(
               controller: _email,
+              // Keep the email field locked while the user enters the code sent to that address
               enabled: !_sent && !_busy,
               keyboardType: TextInputType.emailAddress,
               decoration: const InputDecoration(labelText: 'Email address'),
@@ -100,6 +105,7 @@ class _RecoveryCodePageState extends State<RecoveryCodePage> {
                 onPressed: _busy
                     ? null
                     : () => setState(() {
+                      // Go back to the email step and clear the old code
                         _sent = false;
                         _code.clear();
                       }),
@@ -113,6 +119,7 @@ class _RecoveryCodePageState extends State<RecoveryCodePage> {
 }
 
 class NewPasswordPage extends StatefulWidget {
+  /// Lets the user choose a new password after verifying their reset code
   const NewPasswordPage({super.key, required this.onComplete});
   final VoidCallback onComplete;
   @override
@@ -132,10 +139,12 @@ class _NewPasswordPageState extends State<NewPasswordPage> {
   }
 
   Future<void> _save() async {
+    // Make sure the passwords match and meet the length requirement before saving
     if (_busy || !_form.currentState!.validate()) return;
     setState(() => _busy = true);
     try {
       await backend.auth.updateUser(UserAttributes(password: _password.text));
+      // Tell the app the reset is complete if this screen is still open
       if (mounted) widget.onComplete();
     } catch (error) {
       if (mounted) showBackendError(context, error);
