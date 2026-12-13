@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/widgets/adaptive.dart';
+import '../../../core/widgets/ingredient_avatar.dart';
+import '../../../core/widgets/surface_card.dart';
 import '../../../theme.dart';
 import '../../ingredients/application/recommendation_engine.dart';
 import '../../ingredients/application/recommendation_providers.dart';
@@ -63,98 +65,205 @@ class RecipePage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Recipe')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
         children: [
           if (photo != null && photo.trim().isNotEmpty)
             Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: RecipeCover(path: photo),
+              padding: const EdgeInsets.only(bottom: 20),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(BrandShapes.cardRadius),
+                  boxShadow: BrandShapes.cardShadow,
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(BrandShapes.cardRadius),
+                  child: RecipeCover(path: photo, aspectRatio: 4 / 3),
+                ),
               ),
             ),
-          Text(recipe.title, style: theme.textTheme.headlineLarge),
-          const SizedBox(height: 4),
-          Text(
-            [
-              recipe.mealType,
-              recipe.cuisine,
-              if (recipe.authorFirstName.isNotEmpty)
-                'by ${recipe.authorFirstName}',
-            ].join(' · '),
-            style: TextStyle(color: colors.onSurfaceVariant),
-          ),
-          if (note != null) ...[
-            const SizedBox(height: 4),
-            Text(note!, style: theme.textTheme.bodySmall),
-          ],
-          if (canSave) ...[
-            const SizedBox(height: 12),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: _SaveButton(recipeId: recipe.id),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(recipe.title, style: theme.textTheme.headlineLarge),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    InfoPill(
+                      label: recipe.mealType,
+                      icon: adaptiveIcon(
+                        context,
+                        Icons.schedule,
+                        CupertinoIcons.clock,
+                      ),
+                    ),
+                    InfoPill(
+                      label: recipe.cuisine,
+                      icon: adaptiveIcon(
+                        context,
+                        Icons.public,
+                        CupertinoIcons.globe,
+                      ),
+                    ),
+                    if (recipe.authorFirstName.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 4),
+                        child: Text(
+                          'by ${recipe.authorFirstName}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                if (note != null) ...[
+                  const SizedBox(height: 10),
+                  Text(note!, style: theme.textTheme.bodySmall),
+                ],
+                if (canSave) ...[
+                  const SizedBox(height: 14),
+                  _SaveButton(recipeId: recipe.id),
+                ],
+              ],
             ),
-          ],
+          ),
           if (match != null) ...[
             const SizedBox(height: 20),
             _Coverage(match: match),
           ],
           const SizedBox(height: 16),
-          if (conflicts.isNotEmpty)
-            _AllergenWarning(conflicts: conflicts)
-          else if (preferences.hasError || preferences.valueOrNull == null)
-            Text(
-              'Your allergen preferences aren’t loaded. Check the '
-              'ingredients carefully.',
-              style: TextStyle(color: colors.error),
-            ),
-          Text(
-            'Declared allergens: '
-            '${recipe.allergens.isEmpty ? 'None' : recipe.allergens.join(', ')}',
-            style: theme.textTheme.bodySmall,
-          ),
-          const SizedBox(height: 20),
-          Text('Ingredients', style: theme.textTheme.titleLarge),
-          const SizedBox(height: 8),
-          for (final (i, line) in recipe.ingredients.indexed) ...[
-            _IngredientRow(label: line.label, status: match?.statuses[i]),
-            const Divider(height: 1),
-          ],
-          if (match != null && match.missingCount > 0)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: () => _copyShoppingList(context, match),
-                icon: Icon(
-                  adaptiveIcon(
-                    context,
-                    Icons.copy_outlined,
-                    CupertinoIcons.doc_on_doc,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (conflicts.isNotEmpty)
+                  _AllergenWarning(conflicts: conflicts)
+                else if (preferences.hasError ||
+                    preferences.valueOrNull == null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text(
+                      'Your allergen preferences aren’t loaded. Check the '
+                      'ingredients carefully.',
+                      style: TextStyle(color: colors.error),
+                    ),
                   ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 1, right: 6),
+                      child: Icon(
+                        adaptiveIcon(
+                          context,
+                          Icons.info_outline,
+                          CupertinoIcons.info_circle,
+                        ),
+                        size: 16,
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(
+                        'Declared allergens: '
+                        '${recipe.allergens.isEmpty ? 'None' : recipe.allergens.join(', ')}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                label: const Text('Copy shopping list'),
+              ],
+            ),
+          ),
+          const SizedBox(height: 28),
+          _SectionTitle(
+            title: 'Ingredients',
+            trailing: '${recipe.ingredients.length}',
+          ),
+          const SizedBox(height: 10),
+          SurfaceCard(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Column(
+                children: [
+                  for (final (i, line) in recipe.ingredients.indexed) ...[
+                    if (i > 0) const Divider(height: 0.5, indent: 68),
+                    _IngredientRow(
+                      name: line.name,
+                      label: line.label,
+                      status: match?.statuses[i],
+                    ),
+                  ],
+                ],
               ),
             ),
-          const SizedBox(height: 20),
-          Text('Steps', style: theme.textTheme.titleLarge),
-          const SizedBox(height: 8),
+          ),
+          if (match != null && match.missingCount > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => _copyShoppingList(context, match),
+                  icon: Icon(
+                    adaptiveIcon(
+                      context,
+                      Icons.copy_outlined,
+                      CupertinoIcons.doc_on_doc,
+                    ),
+                  ),
+                  label: const Text('Copy shopping list'),
+                ),
+              ),
+            ),
+          const SizedBox(height: 28),
+          _SectionTitle(title: 'Steps', trailing: '${recipe.steps.length}'),
+          const SizedBox(height: 6),
           for (final (i, step) in recipe.steps.indexed)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
+              padding: const EdgeInsets.fromLTRB(4, 10, 4, 10),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SizedBox(
-                    width: 24,
-                    child: Text(
-                      '${i + 1}',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: BrandColors.orangeText,
+                  ExcludeSemantics(
+                    child: Container(
+                      width: 30,
+                      height: 30,
+                      alignment: Alignment.center,
+                      decoration: const BoxDecoration(
+                        color: BrandColors.orangeSoft,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Text(
+                        '${i + 1}',
+                        textScaler: TextScaler.noScaling,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: BrandColors.orangeText,
+                        ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(child: Text(step, style: theme.textTheme.bodyLarge)),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 3),
+                      child: Text(
+                        step,
+                        semanticsLabel: 'Step ${i + 1}. $step',
+                        style: theme.textTheme.bodyLarge,
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -163,12 +272,51 @@ class RecipePage extends ConsumerWidget {
             for (final action in actions)
               Padding(padding: const EdgeInsets.only(bottom: 8), child: action),
           ],
-          const SizedBox(height: 12),
-          Text(
-            'Always check ingredients and cross-contact information.',
-            style: theme.textTheme.bodySmall,
+          const SizedBox(height: 16),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Text(
+              'Always check ingredients and cross-contact information.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// "Ingredients  4": a section heading with a quiet count.
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle({required this.title, required this.trailing});
+
+  final String title;
+  final String trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Semantics(
+        header: true,
+        child: Row(
+          children: [
+            Flexible(child: Text(title, style: theme.textTheme.titleLarge)),
+            const SizedBox(width: 8),
+            ExcludeSemantics(
+              child: Text(
+                trailing,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -184,25 +332,51 @@ class _Coverage extends StatelessWidget {
   Widget build(BuildContext context) {
     final total = match.matchedCount + match.missingCount;
     final ready = match.missingCount == 0;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(
-          ready ? Icons.check_circle_outline : Icons.shopping_basket_outlined,
-          size: 21,
-          color: ready ? BrandColors.greenText : BrandColors.orangeText,
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            ready
-                ? 'You have everything you need'
-                : 'You have ${match.matchedCount} of $total ingredients',
-            style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(color: ready ? BrandColors.greenText : null),
+    final accent = ready ? BrandColors.greenText : BrandColors.orangeText;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+      decoration: BoxDecoration(
+        color: ready ? BrandColors.greenSoft : BrandColors.orangeSoft,
+        borderRadius: BorderRadius.circular(BrandShapes.tileRadius + 2),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                ready ? Icons.check_circle : Icons.shopping_basket_outlined,
+                size: 22,
+                color: accent,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  ready
+                      ? 'You have everything you need'
+                      : 'You have ${match.matchedCount} of $total ingredients',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: ready ? BrandColors.greenText : BrandColors.ink,
+                  ),
+                ),
+              ),
+            ],
           ),
-        ),
-      ],
+          const SizedBox(height: 12),
+          ExcludeSemantics(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: LinearProgressIndicator(
+                value: total == 0 ? 1 : match.matchedCount / total,
+                minHeight: 6,
+                color: ready ? BrandColors.green : BrandColors.orange,
+                backgroundColor: Colors.white,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -217,11 +391,11 @@ class _AllergenWarning extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(12),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: colors.errorContainer,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(BrandShapes.tileRadius),
       ),
       child: Row(
         children: [
@@ -248,8 +422,13 @@ class _AllergenWarning extends StatelessWidget {
 
 /// One ingredient line, marked when the user's list was compared with it.
 class _IngredientRow extends StatelessWidget {
-  const _IngredientRow({required this.label, required this.status});
+  const _IngredientRow({
+    required this.name,
+    required this.label,
+    required this.status,
+  });
 
+  final String name;
   final String label;
   final IngredientStatus? status;
 
@@ -257,12 +436,8 @@ class _IngredientRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final ios = useCupertino(context);
-    final (icon, color, note) = switch (status) {
-      null => (
-        ios ? CupertinoIcons.circle_fill : Icons.circle,
-        colors.onSurfaceVariant,
-        null,
-      ),
+    final mark = switch (status) {
+      null => null,
       IngredientStatus.have => (
         ios ? CupertinoIcons.checkmark_circle_fill : Icons.check_circle,
         BrandColors.greenText,
@@ -280,14 +455,21 @@ class _IngredientRow extends StatelessWidget {
       ),
     };
     return ListTile(
-      contentPadding: EdgeInsets.zero,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14),
       titleTextStyle: Theme.of(context).textTheme.bodyLarge,
-      leading: Icon(icon, color: color, size: status == null ? 8 : null),
-      minLeadingWidth: status == null ? 8 : null,
+      leading: IngredientAvatar(name: name, size: 40),
       title: Text(label),
-      subtitle: note == null
+      subtitle: mark == null
           ? null
-          : Text(note, style: TextStyle(color: color, fontSize: 13)),
+          : Text(
+              mark.$3,
+              style: TextStyle(
+                color: mark.$2,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+      trailing: mark == null ? null : Icon(mark.$1, color: mark.$2, size: 22),
     );
   }
 }
@@ -346,6 +528,12 @@ class _SaveButtonState extends ConsumerState<_SaveButton> {
     }
     final isSaved = saved.valueOrNull ?? false;
     return TextButton.icon(
+      style: TextButton.styleFrom(
+        backgroundColor: isSaved ? BrandColors.orange : BrandColors.orangeSoft,
+        foregroundColor: isSaved ? BrandColors.ink : BrandColors.orangeText,
+        padding: const EdgeInsets.fromLTRB(14, 10, 18, 10),
+        shape: const StadiumBorder(),
+      ),
       onPressed: _busy || !saved.hasValue ? null : () => _toggle(isSaved),
       icon: Icon(
         useCupertino(context)
@@ -359,10 +547,19 @@ class _SaveButtonState extends ConsumerState<_SaveButton> {
 
 /// A wide recipe photo. Missing or unreadable photos take no space.
 class RecipeCover extends ConsumerWidget {
-  const RecipeCover({super.key, this.path, this.showCredit = true});
+  const RecipeCover({
+    super.key,
+    this.path,
+    this.showCredit = true,
+    this.aspectRatio = 16 / 9,
+  });
 
   final String? path;
   final bool showCredit;
+
+  /// Width to height. Lists use a wide 16:9; a recipe's own page goes
+  /// taller so the food leads.
+  final double aspectRatio;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -384,15 +581,15 @@ class RecipeCover extends ConsumerWidget {
                 return const SizedBox.shrink();
               }
               return AspectRatio(
-                aspectRatio: 16 / 9,
+                aspectRatio: aspectRatio,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
                     child,
                     if (credit != null && showCredit)
                       Positioned(
-                        bottom: 4,
-                        right: 4,
+                        bottom: 8,
+                        right: 8,
                         child: IconButton.filledTonal(
                           tooltip: 'Photo credit',
                           style: IconButton.styleFrom(
@@ -457,7 +654,7 @@ class RecipeThumbnail extends ConsumerWidget {
               return Padding(
                 padding: const EdgeInsets.only(right: 14),
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(BrandShapes.tileRadius),
                   child: child,
                 ),
               );

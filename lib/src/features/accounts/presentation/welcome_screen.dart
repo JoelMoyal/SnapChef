@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/widgets/snapchef_logo.dart';
+import '../../../theme.dart';
 import '../application/auth_providers.dart';
 import '../data/auth_repository.dart';
 import 'login_screen.dart';
@@ -50,17 +51,29 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const SnapChefLogo(size: 40),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Snap your ingredients. Get recipes you can cook tonight.',
-                      style: text.bodyLarge,
-                      textAlign: TextAlign.center,
+                child: Center(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      children: [
+                        const _WelcomeArt(),
+                        const SizedBox(height: 28),
+                        const SnapChefLogo(size: 38, showIcon: false),
+                        const SizedBox(height: 12),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Text(
+                            'Snap your ingredients. Get recipes you can cook tonight.',
+                            style: text.bodyLarge?.copyWith(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
               FilledButton(
@@ -101,3 +114,76 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
 final _bigButton = ButtonStyle(
   minimumSize: WidgetStateProperty.all(const Size.fromHeight(52)),
 );
+
+/// The app icon with ingredients floating around it, telling the story of
+/// the app before any words.
+class _WelcomeArt extends StatelessWidget {
+  const _WelcomeArt();
+
+  static const _foods = [
+    // emoji, x, y (fractions of the box), size
+    ('🍅', 0.06, 0.18, 54.0),
+    ('🥚', 0.80, 0.04, 48.0),
+    ('🥬', 0.95, 0.60, 56.0),
+    ('🧀', 0.03, 0.74, 50.0),
+    ('🍋', 0.64, 0.98, 42.0),
+    ('🧄', 0.30, 0.0, 40.0),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: SizedBox(
+        width: 280,
+        height: 240,
+        child: LayoutBuilder(
+          builder: (context, box) => Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Center(
+                child: Container(
+                  width: 136,
+                  height: 136,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(34),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x40FF7A00),
+                        blurRadius: 32,
+                        offset: Offset(0, 14),
+                      ),
+                    ],
+                  ),
+                  child: Image.asset(
+                    SnapChefLogo.iconAsset,
+                    filterQuality: FilterQuality.medium,
+                  ),
+                ),
+              ),
+              for (final (emoji, x, y, size) in _foods)
+                Positioned(
+                  left: x * (box.maxWidth - size),
+                  top: y * (box.maxHeight - size),
+                  child: Container(
+                    width: size,
+                    height: size,
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                      boxShadow: BrandShapes.cardShadow,
+                    ),
+                    child: Text(
+                      emoji,
+                      textScaler: TextScaler.noScaling,
+                      style: TextStyle(fontSize: size * 0.5, height: 1.1),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

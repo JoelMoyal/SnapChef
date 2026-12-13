@@ -8,11 +8,14 @@ import '../../theme.dart';
 /// The icon comes from `branding/generate.py`; regenerate it there rather
 /// than editing the PNG.
 class SnapChefLogo extends StatelessWidget {
-  const SnapChefLogo({super.key, this.size = 32});
+  const SnapChefLogo({super.key, this.size = 32, this.showIcon = true});
 
   static const iconAsset = 'assets/branding/snapchef_icon.png';
 
   final double size;
+
+  /// False for the wordmark alone, where the icon is already shown nearby.
+  final bool showIcon;
 
   @override
   Widget build(BuildContext context) {
@@ -22,13 +25,15 @@ class SnapChefLogo extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Image.asset(
-            iconAsset,
-            width: size * 1.5,
-            height: size * 1.5,
-            filterQuality: FilterQuality.medium,
-          ),
-          SizedBox(width: size * 0.3),
+          if (showIcon) ...[
+            Image.asset(
+              iconAsset,
+              width: size * 1.5,
+              height: size * 1.5,
+              filterQuality: FilterQuality.medium,
+            ),
+            SizedBox(width: size * 0.3),
+          ],
           Text(
             'SnapChef',
             style: TextStyle(

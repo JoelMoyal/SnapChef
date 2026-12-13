@@ -13,12 +13,21 @@ abstract final class BrandColors {
   /// Leaf green, for success and accents. Also iOS's system green.
   static const green = Color(0xFF34C759);
 
-  /// App background.
-  static const background = Color(0xFFFFFDF9);
+  /// App background: a warm cream, just deep enough that white cards lift
+  /// off it without needing heavy shadows.
+  static const background = Color(0xFFFAF6F0);
+
+  /// Cards and grouped lists sit on the background in plain white.
+  static const card = Colors.white;
 
   /// Quiet surfaces and separators keep the food and next action prominent.
-  static const soft = Color(0xFFF3F0EA);
-  static const separator = Color(0xFFE5E0D8);
+  static const soft = Color(0xFFF1ECE4);
+  static const separator = Color(0xFFE8E2D9);
+
+  /// Tinted fills behind orange and green content: badges, step numbers,
+  /// the "you have everything" panel.
+  static const orangeSoft = Color(0xFFFFEEDD);
+  static const greenSoft = Color(0xFFE4F4E8);
 
   /// Text and the wordmark.
   static const ink = Color(0xFF1A1A1A);
@@ -36,6 +45,30 @@ abstract final class BrandColors {
 
   /// iOS's hairline separator color.
   static const iosSeparator = separator;
+}
+
+/// Corner radii and depth shared by cards, so every surface in the app reads
+/// as one family.
+abstract final class BrandShapes {
+  /// Cards, photos and the capture panel.
+  static const cardRadius = 22.0;
+
+  /// Small tiles inside cards, such as ingredient avatars and thumbnails.
+  static const tileRadius = 14.0;
+
+  /// A soft, low shadow: enough to lift a white card off the cream
+  /// background without looking like a floating Material sheet.
+  static const cardShadow = [
+    BoxShadow(color: Color(0x0F2B1A08), blurRadius: 20, offset: Offset(0, 8)),
+    BoxShadow(color: Color(0x0A2B1A08), blurRadius: 3, offset: Offset(0, 1)),
+  ];
+
+  /// A white rounded card with the shared shadow.
+  static BoxDecoration card({double radius = cardRadius}) => BoxDecoration(
+    color: BrandColors.card,
+    borderRadius: BorderRadius.circular(radius),
+    boxShadow: cardShadow,
+  );
 }
 
 /// Whether [platform] gets iOS-style controls and layout.
@@ -75,17 +108,22 @@ ThemeData buildSnapChefTheme(TargetPlatform platform) {
         (states) => states.contains(WidgetState.disabled) ? null : value,
       );
 
-  final OutlinedBorder? buttonShape = ios
-      ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))
-      : null;
-  final buttonLabel = ios
-      ? const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)
-      : null;
+  // Rounded on both platforms: the soft, friendly shape suits a food app
+  // better than Material's full pills or sharp corners.
+  final OutlinedBorder buttonShape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(14),
+  );
+  const buttonLabel = TextStyle(
+    fontSize: 17,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -0.2,
+  );
   final linkStyle = ButtonStyle(
     foregroundColor: enabledOnly(BrandColors.orangeText),
     shape: WidgetStatePropertyAll(buttonShape),
-    textStyle: WidgetStatePropertyAll(buttonLabel),
+    textStyle: const WidgetStatePropertyAll(buttonLabel),
   );
+  final fieldRadius = BorderRadius.circular(14);
 
   return ThemeData(
     useMaterial3: true,
@@ -95,29 +133,32 @@ ThemeData buildSnapChefTheme(TargetPlatform platform) {
     textTheme: const TextTheme(
       headlineLarge: TextStyle(
         fontSize: 32,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -0.8,
-        height: 1.15,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -1,
+        height: 1.12,
       ),
       headlineSmall: TextStyle(
         fontSize: 28,
-        fontWeight: FontWeight.w600,
-        letterSpacing: -0.6,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.7,
         height: 1.2,
       ),
       titleLarge: TextStyle(
         fontSize: 21,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.4,
         height: 1.25,
       ),
       titleMedium: TextStyle(
         fontSize: 17,
         fontWeight: FontWeight.w600,
+        letterSpacing: -0.2,
         height: 1.3,
       ),
       bodyLarge: TextStyle(fontSize: 17, height: 1.45),
       bodyMedium: TextStyle(fontSize: 16, height: 1.4),
       bodySmall: TextStyle(fontSize: 13, height: 1.4),
+      labelLarge: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
     ),
     cupertinoOverrideTheme: const CupertinoThemeData(
       primaryColor: BrandColors.orange,
@@ -132,7 +173,8 @@ ThemeData buildSnapChefTheme(TargetPlatform platform) {
       titleTextStyle: ios
           ? const TextStyle(
               fontSize: 17,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.2,
               color: BrandColors.ink,
             )
           : null,
@@ -140,35 +182,38 @@ ThemeData buildSnapChefTheme(TargetPlatform platform) {
     filledButtonTheme: FilledButtonThemeData(
       style: ButtonStyle(
         shape: WidgetStatePropertyAll(buttonShape),
-        textStyle: WidgetStatePropertyAll(buttonLabel),
-        minimumSize: ios ? const WidgetStatePropertyAll(Size(64, 50)) : null,
+        textStyle: const WidgetStatePropertyAll(buttonLabel),
+        minimumSize: const WidgetStatePropertyAll(Size(64, 52)),
+        elevation: const WidgetStatePropertyAll(0),
       ),
     ),
     textButtonTheme: TextButtonThemeData(style: linkStyle),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: linkStyle.copyWith(
-        side: enabledOnly(const BorderSide(color: BrandColors.orange)),
-        minimumSize: ios ? const WidgetStatePropertyAll(Size(64, 50)) : null,
+        side: enabledOnly(
+          const BorderSide(color: BrandColors.orange, width: 1.5),
+        ),
+        minimumSize: const WidgetStatePropertyAll(Size(64, 52)),
       ),
     ),
     inputDecorationTheme: ios
         ? InputDecorationTheme(
             filled: true,
-            fillColor: BrandColors.iosFill,
+            fillColor: BrandColors.card,
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 16,
               vertical: 14,
             ),
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: BorderSide.none,
+              borderRadius: fieldRadius,
+              borderSide: const BorderSide(color: BrandColors.separator),
             ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: BorderSide.none,
+              borderRadius: fieldRadius,
+              borderSide: const BorderSide(color: BrandColors.separator),
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: fieldRadius,
               borderSide: const BorderSide(
                 color: BrandColors.orange,
                 width: 1.5,
@@ -176,26 +221,52 @@ ThemeData buildSnapChefTheme(TargetPlatform platform) {
             ),
           )
         : null,
-    cardTheme: ios
-        ? CardThemeData(
-            color: Colors.white,
-            elevation: 0,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-            ),
-          )
-        : null,
-    chipTheme: ios
-        ? ChipThemeData(
-            backgroundColor: BrandColors.soft,
-            selectedColor: const Color(0xFFFFE2C7),
-            checkmarkColor: BrandColors.orangeText,
-            side: BorderSide.none,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-            ),
-          )
-        : null,
+    cardTheme: CardThemeData(
+      color: BrandColors.card,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(BrandShapes.cardRadius),
+        side: const BorderSide(color: BrandColors.separator, width: 0.5),
+      ),
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: BrandColors.card,
+      selectedColor: BrandColors.orangeSoft,
+      checkmarkColor: BrandColors.orangeText,
+      side: WidgetStateBorderSide.resolveWith(
+        (states) => BorderSide(
+          color: states.contains(WidgetState.selected)
+              ? BrandColors.lightOrange
+              : BrandColors.separator,
+        ),
+      ),
+      labelStyle: const TextStyle(
+        fontSize: 15,
+        fontWeight: FontWeight.w500,
+        color: BrandColors.ink,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+      shape: const StadiumBorder(),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: BrandColors.ink,
+      actionTextColor: BrandColors.lightOrange,
+      contentTextStyle: const TextStyle(fontSize: 15, color: Colors.white),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: BrandColors.background,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+    ),
+    navigationBarTheme: const NavigationBarThemeData(
+      backgroundColor: BrandColors.card,
+      surfaceTintColor: Colors.transparent,
+      indicatorColor: BrandColors.orangeSoft,
+    ),
     dialogTheme: ios
         ? DialogThemeData(
             shape: RoundedRectangleBorder(
@@ -203,12 +274,10 @@ ThemeData buildSnapChefTheme(TargetPlatform platform) {
             ),
           )
         : null,
-    dividerTheme: ios
-        ? const DividerThemeData(
-            color: BrandColors.iosSeparator,
-            thickness: 0.5,
-            space: 0.5,
-          )
-        : null,
+    dividerTheme: const DividerThemeData(
+      color: BrandColors.separator,
+      thickness: 0.5,
+      space: 0.5,
+    ),
   );
 }

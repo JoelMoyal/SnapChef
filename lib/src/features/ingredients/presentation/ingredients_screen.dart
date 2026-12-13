@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/models/ingredient.dart';
 import '../../../core/widgets/adaptive.dart';
+import '../../../core/widgets/ingredient_avatar.dart';
+import '../../../core/widgets/surface_card.dart';
 import '../../../theme.dart';
 import '../application/ingredient_scan_controller.dart';
 import '../data/ingredient_repository.dart';
@@ -189,7 +191,7 @@ class _IngredientsScreenState extends ConsumerState<IngredientsScreen> {
                   const SizedBox(height: 20),
                 ],
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  padding: const EdgeInsets.only(left: 4),
                   child: Row(
                     children: [
                       Expanded(
@@ -197,9 +199,7 @@ class _IngredientsScreenState extends ConsumerState<IngredientsScreen> {
                           ingredients.isEmpty
                               ? 'Your ingredients'
                               : 'Your ingredients (${ingredients.length})',
-                          style: theme.textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
+                          style: theme.textTheme.titleLarge,
                         ),
                       ),
                       if (ingredients.isNotEmpty)
@@ -217,29 +217,25 @@ class _IngredientsScreenState extends ConsumerState<IngredientsScreen> {
                   ),
                 const SizedBox(height: 12),
                 if (ingredients.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: Text(
-                      'Nothing here yet. Take a photo or type an ingredient.',
-                      style: TextStyle(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  )
+                  const _EmptyKitchen()
                 else ...[
-                  Column(
-                    children: [
-                      for (final (i, ingredient) in ingredients.indexed)
-                        _IngredientRow(
-                          key: i == 0
-                              ? _newestIngredient
-                              : ValueKey(ingredient.id),
-                          ingredient: ingredient,
-                          justFound: i < justFound,
-                          onRename: () => _rename(ingredient),
-                          onRemove: () => _remove(ingredient),
-                        ),
-                    ],
+                  SurfaceCard(
+                    child: Column(
+                      children: [
+                        for (final (i, ingredient) in ingredients.indexed) ...[
+                          if (i > 0) const Divider(height: 0.5, indent: 72),
+                          _IngredientRow(
+                            key: i == 0
+                                ? _newestIngredient
+                                : ValueKey(ingredient.id),
+                            ingredient: ingredient,
+                            justFound: i < justFound,
+                            onRename: () => _rename(ingredient),
+                            onRemove: () => _remove(ingredient),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 10),
                   Padding(
@@ -264,26 +260,31 @@ class _IngredientsScreenState extends ConsumerState<IngredientsScreen> {
             ),
           ),
         ),
-        const Divider(height: 1),
-        SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(52),
-              ),
-              onPressed: ingredients.isEmpty || scan.analyzing
-                  ? null
-                  : _findRecipes,
-              icon: Icon(
-                adaptiveIcon(
-                  context,
-                  Icons.restaurant_menu,
-                  CupertinoIcons.search,
+        DecoratedBox(
+          decoration: const BoxDecoration(
+            color: BrandColors.background,
+            border: Border(top: BorderSide(color: BrandColors.separator)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
                 ),
+                onPressed: ingredients.isEmpty || scan.analyzing
+                    ? null
+                    : _findRecipes,
+                icon: Icon(
+                  adaptiveIcon(
+                    context,
+                    Icons.restaurant_menu,
+                    CupertinoIcons.search,
+                  ),
+                ),
+                label: const Text('Find recipes'),
               ),
-              label: const Text('Find recipes'),
             ),
           ),
         ),
@@ -450,83 +451,113 @@ class _ScanCard extends StatelessWidget {
   final VoidCallback onChoosePhoto;
   final VoidCallback onTypeIngredients;
 
+  static const _radius = BrandShapes.cardRadius + 4;
+
   @override
   Widget build(BuildContext context) {
     final photo = analyzing;
     if (photo != null) {
       return ClipRRect(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(_radius),
         child: _ScanningPhoto(photo: photo),
       );
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(20),
-          child: ColoredBox(
-            color: BrandColors.orange,
-            child: CustomPaint(
-              foregroundPainter: const _Viewfinder(color: Color(0x591A1A1A)),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(28, 30, 28, 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      'What’s in your kitchen?',
-                      style: Theme.of(context).textTheme.headlineLarge
-                          ?.copyWith(color: BrandColors.ink),
-                    ),
-                    const SizedBox(height: 10),
-                    const Text(
-                      'Snap your fridge, pantry or groceries. We’ll list what we see.',
-                      style: TextStyle(color: BrandColors.ink),
-                    ),
-                    const SizedBox(height: 24),
-                    FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: BrandColors.ink,
-                        foregroundColor: Colors.white,
-                        minimumSize: const Size.fromHeight(64),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 18,
-                        ),
-                      ),
-                      onPressed: onTakePhoto,
-                      icon: Icon(
-                        adaptiveIcon(
-                          context,
-                          Icons.photo_camera_outlined,
-                          CupertinoIcons.camera,
-                        ),
-                        size: 26,
-                      ),
-                      label: const Text('Take photo'),
-                    ),
-                    const SizedBox(height: 8),
-                    OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: BrandColors.ink,
-                        side: const BorderSide(color: BrandColors.ink),
-                        minimumSize: const Size.fromHeight(48),
-                      ),
-                      onPressed: onChoosePhoto,
-                      child: const Text('Choose photo'),
-                    ),
-                  ],
-                ),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(_radius),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFFF9B34), BrandColors.orange, Color(0xFFFF6F00)],
+          stops: [0, 0.55, 1],
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x33FF7A00),
+            blurRadius: 28,
+            offset: Offset(0, 12),
+          ),
+        ],
+      ),
+      child: CustomPaint(
+        foregroundPainter: const _Viewfinder(color: Color(0x4D1A1A1A)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(26, 30, 26, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'What’s in your kitchen?',
+                style: Theme.of(context).textTheme.headlineLarge
+                    ?.copyWith(color: BrandColors.ink),
               ),
-            ),
+              const SizedBox(height: 8),
+              const Text(
+                'Snap your fridge, pantry or groceries. We’ll list what we see.',
+                style: TextStyle(color: BrandColors.ink, height: 1.4),
+              ),
+              const SizedBox(height: 22),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: BrandColors.ink,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size.fromHeight(60),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 16,
+                  ),
+                ),
+                onPressed: onTakePhoto,
+                icon: Icon(
+                  adaptiveIcon(
+                    context,
+                    Icons.photo_camera_outlined,
+                    CupertinoIcons.camera_fill,
+                  ),
+                  size: 24,
+                ),
+                label: const Text('Take photo'),
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: BrandColors.ink,
+                  backgroundColor: const Color(0x1AFFFFFF),
+                  side: const BorderSide(color: BrandColors.ink, width: 1.5),
+                  minimumSize: const Size.fromHeight(52),
+                ),
+                onPressed: onChoosePhoto,
+                icon: Icon(
+                  adaptiveIcon(
+                    context,
+                    Icons.photo_library_outlined,
+                    CupertinoIcons.photo_on_rectangle,
+                  ),
+                  size: 21,
+                ),
+                label: const Text('Choose photo'),
+              ),
+              const SizedBox(height: 4),
+              TextButton.icon(
+                style: TextButton.styleFrom(
+                  foregroundColor: BrandColors.ink,
+                  minimumSize: const Size.fromHeight(44),
+                ),
+                onPressed: onTypeIngredients,
+                icon: Icon(
+                  adaptiveIcon(
+                    context,
+                    Icons.keyboard_outlined,
+                    CupertinoIcons.keyboard,
+                  ),
+                  size: 20,
+                ),
+                label: const Text('Type ingredients'),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 6),
-        TextButton(
-          onPressed: onTypeIngredients,
-          child: const Text('Type ingredients'),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -723,10 +754,10 @@ class _FoundNotice extends StatelessWidget {
     return Semantics(
       liveRegion: true,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: const Color(0x2434C759),
-          borderRadius: BorderRadius.circular(12),
+          color: BrandColors.greenSoft,
+          borderRadius: BorderRadius.circular(BrandShapes.tileRadius),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -773,21 +804,72 @@ class _IngredientRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(ingredient.name),
-          subtitle: justFound ? const Text('From your photo') : null,
-          onTap: onRename,
-          trailing: IconButton(
-            tooltip: 'Remove ${ingredient.name}',
-            onPressed: onRemove,
-            icon: const Icon(Icons.close, size: 20),
-          ),
+    return ListTile(
+      contentPadding: const EdgeInsets.fromLTRB(16, 2, 6, 2),
+      minVerticalPadding: 10,
+      leading: IngredientAvatar(name: ingredient.name),
+      title: Text(
+        ingredient.name,
+        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500),
+      ),
+      subtitle: justFound
+          ? const Text(
+              'From your photo',
+              style: TextStyle(
+                color: BrandColors.orangeText,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            )
+          : null,
+      onTap: onRename,
+      trailing: IconButton(
+        tooltip: 'Remove ${ingredient.name}',
+        onPressed: onRemove,
+        icon: Icon(
+          adaptiveIcon(context, Icons.cancel, CupertinoIcons.xmark_circle_fill),
+          size: 22,
+          color: const Color(0xFFC9C2B8),
         ),
-        const Divider(height: 1),
-      ],
+      ),
+    );
+  }
+}
+
+/// The list before anything is on it: a quiet placeholder, not an error.
+class _EmptyKitchen extends StatelessWidget {
+  const _EmptyKitchen();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
+      decoration: BoxDecoration(
+        color: BrandColors.soft.withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(BrandShapes.cardRadius),
+        border: Border.all(color: BrandColors.separator),
+      ),
+      child: Row(
+        children: [
+          const ExcludeSemantics(
+            child: Text(
+              '🧺',
+              textScaler: TextScaler.noScaling,
+              style: TextStyle(fontSize: 30),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Text(
+              'Nothing here yet. Take a photo or type an ingredient.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -819,7 +901,7 @@ class _Notice extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
         decoration: BoxDecoration(
           color: background,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(BrandShapes.tileRadius),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,

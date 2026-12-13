@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/models/food_preferences.dart';
 import '../../../core/widgets/adaptive.dart';
 import '../../../core/widgets/confirm.dart';
+import '../../../core/widgets/surface_card.dart';
 import '../../../theme.dart';
 import '../../accounts/application/auth_providers.dart';
 import '../../ingredients/application/ingredient_scan_controller.dart';
@@ -206,8 +207,16 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                   },
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               IconButton(
+                style: IconButton.styleFrom(
+                  backgroundColor: BrandColors.card,
+                  fixedSize: const Size.square(48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    side: const BorderSide(color: BrandColors.separator),
+                  ),
+                ),
                 tooltip: 'Filter recipes',
                 onPressed: () =>
                     _pickFilters(choices('meal'), choices('cuisine')),
@@ -325,7 +334,7 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
         itemCount: rows.length + 1,
         itemBuilder: (context, i) => i == rows.length
             ? footer
@@ -571,21 +580,20 @@ class _RecipeCard extends StatelessWidget {
         : allergenConflicts(recipe, preferences!);
     final author = recipe.authorFirstName;
     final private = row['visibility'] == 'private';
-    return Container(
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: BrandColors.separator)),
-      ),
-      child: InkWell(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: SurfaceCard(
+        radius: BrandShapes.cardRadius - 4,
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => RecipeDetailScreen(id: recipe.id),
           ),
         ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 16),
+          padding: const EdgeInsets.fromLTRB(12, 12, 10, 12),
           child: Row(
             children: [
-              RecipeThumbnail(path: recipe.photoPath),
+              RecipeThumbnail(path: recipe.photoPath, size: 76),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -596,6 +604,7 @@ class _RecipeCard extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
+                    const SizedBox(height: 3),
                     Text(
                       [
                         recipe.mealType,
@@ -604,7 +613,9 @@ class _RecipeCard extends StatelessWidget {
                         if (list != RecipeList.mine && author.isNotEmpty)
                           'by $author',
                       ].join(' · '),
-                      style: theme.textTheme.bodySmall,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
                     ),
                     // Only your own recipes can be private.
                     if (list == RecipeList.mine && private)
@@ -683,17 +694,31 @@ class _Message extends StatelessWidget {
       // Scrollable so pull-to-refresh and small screens work.
       padding: const EdgeInsets.fromLTRB(32, 48, 32, 32),
       children: [
-        Icon(icon, size: 48, color: theme.colorScheme.primary),
-        const SizedBox(height: 12),
+        Center(
+          child: Container(
+            width: 80,
+            height: 80,
+            decoration: const BoxDecoration(
+              color: BrandColors.orangeSoft,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: 36, color: BrandColors.orangeText),
+          ),
+        ),
+        const SizedBox(height: 18),
         Text(
           title,
           style: theme.textTheme.titleLarge,
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 8),
-        Text(body, textAlign: TextAlign.center),
+        Text(
+          body,
+          textAlign: TextAlign.center,
+          style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+        ),
         if (action != null) ...[
-          const SizedBox(height: 16),
+          const SizedBox(height: 20),
           Center(child: action),
         ],
       ],

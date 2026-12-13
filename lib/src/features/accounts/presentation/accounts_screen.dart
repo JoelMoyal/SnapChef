@@ -6,6 +6,8 @@ import '../../../../backend.dart';
 import '../../../../recipes/recipe_repository.dart';
 import '../../../core/widgets/adaptive.dart';
 import '../../../core/widgets/confirm.dart';
+import '../../../core/widgets/surface_card.dart';
+import '../../../theme.dart';
 import '../application/auth_providers.dart';
 import 'preferences_screen.dart';
 
@@ -109,46 +111,83 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
       color: colors.onSurfaceVariant,
     );
 
+    Widget badge(IconData icon, {bool danger = false}) => Container(
+      width: 34,
+      height: 34,
+      decoration: BoxDecoration(
+        color: danger ? colors.errorContainer : BrandColors.orangeSoft,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Icon(
+        icon,
+        size: 19,
+        color: danger ? colors.error : BrandColors.orangeText,
+      ),
+    );
+
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: [
         if (user != null)
-          Row(
-            children: [
-              CircleAvatar(
-                radius: 28,
-                backgroundColor: colors.primaryContainer,
-                foregroundColor: colors.onPrimaryContainer,
-                child: guest || initials.isEmpty
-                    ? const Icon(Icons.person_outline)
-                    : Text(initials, style: theme.textTheme.titleMedium),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (name.isNotEmpty)
-                      Text(name, style: theme.textTheme.titleMedium),
-                    Text(
-                      guest
-                          ? 'You’re using SnapChef without an account.'
-                          : user.email,
-                      style: TextStyle(color: colors.onSurfaceVariant),
+          SurfaceCard(
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Row(
+                children: [
+                  Container(
+                    width: 60,
+                    height: 60,
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xFFFFB061), BrandColors.orange],
+                      ),
                     ),
-                  ],
-                ),
+                    child: guest || initials.isEmpty
+                        ? const Icon(
+                            Icons.person_outline,
+                            size: 30,
+                            color: BrandColors.ink,
+                          )
+                        : Text(
+                            initials,
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              color: BrandColors.ink,
+                            ),
+                          ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (name.isNotEmpty)
+                          Text(name, style: theme.textTheme.titleLarge),
+                        const SizedBox(height: 2),
+                        Text(
+                          guest
+                              ? 'You’re using SnapChef without an account.'
+                              : user.email,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
-        const SizedBox(height: 24),
-        Card(
-          margin: EdgeInsets.zero,
-          clipBehavior: Clip.antiAlias,
+        const SizedBox(height: 20),
+        SurfaceCard(
           child: Column(
             children: [
               ListTile(
-                leading: Icon(
+                leading: badge(
                   adaptiveIcon(
                     context,
                     Icons.restaurant_outlined,
@@ -161,10 +200,10 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                 onTap: () =>
                     Navigator.of(context).push(PreferencesScreen.route()),
               ),
-              const Divider(height: 1, indent: 56),
+              const Divider(height: 0.5, indent: 66),
               if (guest)
                 ListTile(
-                  leading: Icon(
+                  leading: badge(
                     adaptiveIcon(
                       context,
                       Icons.person_add_alt,
@@ -177,27 +216,27 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                 )
               else
                 ListTile(
-                  leading: Icon(
+                  leading: badge(
                     adaptiveIcon(
                       context,
                       Icons.logout,
                       CupertinoIcons.square_arrow_right,
                     ),
-                    color: colors.error,
+                    danger: true,
                   ),
                   title: Text('Log out', style: TextStyle(color: colors.error)),
                   onTap: _deleting ? null : _logOut,
                 ),
               if (!guest && user != null) ...[
-                const Divider(height: 1, indent: 56),
+                const Divider(height: 0.5, indent: 66),
                 ListTile(
-                  leading: Icon(
+                  leading: badge(
                     adaptiveIcon(
                       context,
                       Icons.delete_outline,
                       CupertinoIcons.delete,
                     ),
-                    color: colors.error,
+                    danger: true,
                   ),
                   title: Text(
                     _deleting ? 'Deleting account…' : 'Delete account',

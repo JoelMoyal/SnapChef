@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/models/ingredient.dart';
 import '../../../core/widgets/adaptive.dart';
+import '../../../core/widgets/ingredient_avatar.dart';
+import '../../../core/widgets/surface_card.dart';
 import '../../../theme.dart';
 import '../../accounts/presentation/preferences_screen.dart';
 import '../../recipes/presentation/recipe_page.dart' show RecipeCover;
@@ -99,11 +101,17 @@ class _Results extends ConsumerWidget {
     ];
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
         if (matches.isNotEmpty) ...[
-          Text('What you can cook', style: theme.textTheme.headlineLarge),
-          const SizedBox(height: 4),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Text(
+              'What you can cook',
+              style: theme.textTheme.headlineLarge,
+            ),
+          ),
+          const SizedBox(height: 2),
         ],
         _IngredientSummary(ingredients: ingredients),
         if (!results.preferencesApplied)
@@ -222,33 +230,92 @@ class _IngredientSummary extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final staples = ref.watch(assumePantryStaplesProvider);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
+    final muted = theme.textTheme.bodyMedium?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Using ${ingredients.length} ${ingredients.length == 1 ? 'ingredient' : 'ingredients'}',
+                  style: muted,
+                ),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Edit'),
+              ),
+            ],
+          ),
+          // One row that scrolls sideways, so a long list never pushes the
+          // recipes down.
+          if (ingredients.isNotEmpty)
+            ExcludeSemantics(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                clipBehavior: Clip.none,
+                child: Row(
+                  children: [
+                    for (final (i, ingredient) in ingredients.indexed) ...[
+                      if (i > 0) const SizedBox(width: 6),
+                      _IngredientChip(name: ingredient.name),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          if (staples)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
               child: Text(
-                'Using ${ingredients.length} ${ingredients.length == 1 ? 'ingredient' : 'ingredients'}',
-                style: theme.textTheme.bodyMedium?.copyWith(
+                'Plus salt, pepper, oil and water',
+                style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
             ),
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Edit'),
-            ),
-          ],
-        ),
-        if (staples)
-          Text(
-            'Plus salt, pepper, oil and water',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One confirmed ingredient, as a small white pill with its emoji.
+class _IngredientChip extends StatelessWidget {
+  const _IngredientChip({required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final emoji = IngredientAvatar.emojiFor(name);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: BrandColors.card,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: BrandColors.separator),
+      ),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(emoji == null ? 12 : 8, 5, 12, 5),
+        child: Text.rich(
+          TextSpan(
+            children: [
+              if (emoji != null)
+                TextSpan(
+                  text: '$emoji  ',
+                  style: const TextStyle(fontSize: 14),
+                ),
+              TextSpan(text: name),
+            ],
           ),
-      ],
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+        ),
+      ),
     );
   }
 }
@@ -261,33 +328,46 @@ class _Pantry extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final staples = ref.watch(assumePantryStaplesProvider);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ExpansionTile(
-          tilePadding: EdgeInsets.zero,
-          childrenPadding: const EdgeInsets.only(bottom: 8),
-          shape: const Border(),
-          collapsedShape: const Border(),
-          title: Text('Pantry staples', style: theme.textTheme.bodyMedium),
-          subtitle: Text(
-            staples
-                ? 'Salt, pepper, oil and water included'
-                : 'Only your listed ingredients',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+    return SurfaceCard(
+      shadow: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ExpansionTile(
+            tilePadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 2,
             ),
+            childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            shape: const Border(),
+            collapsedShape: const Border(),
+            leading: const ExcludeSemantics(
+              child: Text(
+                '🧂',
+                textScaler: TextScaler.noScaling,
+                style: TextStyle(fontSize: 22),
+              ),
+            ),
+            title: Text('Pantry staples', style: theme.textTheme.titleMedium),
+            subtitle: Text(
+              staples
+                  ? 'Salt, pepper, oil and water included'
+                  : 'Only your listed ingredients',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            children: [
+              _StaplesSwitch(
+                value: staples,
+                onChanged: (value) =>
+                    ref.read(assumePantryStaplesProvider.notifier).state =
+                        value,
+              ),
+            ],
           ),
-          children: [
-            _StaplesSwitch(
-              value: staples,
-              onChanged: (value) =>
-                  ref.read(assumePantryStaplesProvider.notifier).state = value,
-            ),
-          ],
-        ),
-        const Divider(),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -341,26 +421,28 @@ class _SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(0, 20, 0, 12),
+      padding: const EdgeInsets.fromLTRB(4, 24, 4, 12),
       child: Semantics(
         header: true,
         label: '$title, ${_recipes(count)}',
         excludeSemantics: true,
         child: Row(
           children: [
-            Flexible(
-              child: Text(
-                title,
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
+            Flexible(child: Text(title, style: theme.textTheme.titleLarge)),
             const SizedBox(width: 8),
-            Text(
-              '$count',
-              style: theme.textTheme.titleMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: BrandColors.soft,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+                child: Text(
+                  '$count',
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
               ),
             ),
           ],
@@ -380,93 +462,115 @@ class _MatchCard extends StatelessWidget {
     final theme = Theme.of(context);
     final recipe = match.recipe;
     final ready = match.missingCount == 0;
+    final total = match.matchedCount + match.missingCount;
+    final accent = ready ? BrandColors.greenText : BrandColors.orangeText;
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
-      child: Material(
-        color: Colors.white,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: BrandColors.separator),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => RecommendedRecipeScreen(match: match),
-            ),
+      child: SurfaceCard(
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => RecommendedRecipeScreen(match: match),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              RecipeCover(path: recipe.photoPath, showCredit: false),
-              Padding(
-                padding: const EdgeInsets.all(18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(recipe.title, style: theme.textTheme.titleLarge),
-                    const SizedBox(height: 6),
-                    Text(
-                      '${recipe.mealType} · ${recipe.cuisine}',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            RecipeCover(path: recipe.photoPath, showCredit: false),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 16, 14, 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          recipe.title,
+                          style: theme.textTheme.titleLarge,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                    Semantics(
-                      label:
-                          'You have ${match.matchedCount} of ${match.matchedCount + match.missingCount} ingredients',
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.only(top: 2),
-                            child: Icon(
-                              ready
-                                  ? Icons.check_circle_outline
-                                  : Icons.add_circle_outline,
-                              size: 18,
-                              color: ready
-                                  ? BrandColors.greenText
-                                  : BrandColors.orangeText,
-                            ),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 3, left: 8),
+                        child: Icon(
+                          adaptiveIcon(
+                            context,
+                            Icons.chevron_right,
+                            CupertinoIcons.chevron_forward,
                           ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              ready
-                                  ? 'You have everything'
-                                  : 'Missing: ${match.missing.join(', ')}',
-                              style: theme.textTheme.bodySmall?.copyWith(
+                          size: 20,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${recipe.mealType} · ${recipe.cuisine}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Semantics(
+                    label:
+                        'You have ${match.matchedCount} of $total ingredients',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ExcludeSemantics(
+                          child: Padding(
+                            padding: const EdgeInsets.only(right: 4),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(999),
+                              child: LinearProgressIndicator(
+                                value: total == 0
+                                    ? 1
+                                    : match.matchedCount / total,
+                                minHeight: 6,
                                 color: ready
-                                    ? BrandColors.greenText
-                                    : BrandColors.orangeText,
-                                fontWeight: FontWeight.w600,
+                                    ? BrandColors.green
+                                    : BrandColors.orange,
+                                backgroundColor: BrandColors.soft,
                               ),
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    const Divider(height: 1),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'View recipe',
-                            style: theme.textTheme.labelLarge,
-                          ),
                         ),
-                        const Icon(Icons.arrow_forward, size: 18),
+                        const SizedBox(height: 10),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(top: 1),
+                              child: Icon(
+                                ready
+                                    ? Icons.check_circle
+                                    : Icons.shopping_basket_outlined,
+                                size: 17,
+                                color: accent,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                ready
+                                    ? 'You have everything'
+                                    : 'Missing: ${match.missing.join(', ')}',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: accent,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
