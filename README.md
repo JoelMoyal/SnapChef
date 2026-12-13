@@ -1,6 +1,8 @@
 <p align="center">
-  <img src="docs/media/banner.png" width="100%" alt="SnapChef. Snap your ingredients, get recipes you can cook tonight. Three iPhone screens show a photo of vegetables being scanned for ingredients, ranked recipe ideas, and a recipe page.">
+  <img src="docs/media/logo.png" width="220" alt="SnapChef app icon: a chef's hat with a camera lens on an orange background">
 </p>
+
+<h1 align="center">SnapChef</h1>
 
 <p align="center">
   <a href="https://github.com/JoelMoyal/SnapChef/actions/workflows/ci.yml"><img src="https://github.com/JoelMoyal/SnapChef/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
@@ -20,11 +22,17 @@
   <a href="#-team"><b>Team</b></a>
 </p>
 
+<p align="center">
+  <img src="docs/media/banner.png" width="100%" alt="Snap your ingredients, get recipes you can cook tonight. Three iPhone screens show a photo of vegetables being scanned for ingredients, ranked recipe ideas, and a recipe page.">
+</p>
+
 <br>
 
 ## 🎬 See it in action
 
-<img src="docs/media/demo.gif" align="right" width="320" alt="Animated walkthrough. A photo of vegetables becomes an ingredient list, the list becomes ranked recipe ideas, a recipe page shows what is missing, and the recipe library is searched and filtered.">
+<p align="center">
+  <img src="docs/media/demo.gif" width="360" alt="Animated walkthrough. A photo of vegetables becomes an ingredient list, the list becomes ranked recipe ideas, a recipe page shows what is missing, and the recipe library is searched and filtered.">
+</p>
 
 **From a photo of your fridge to tonight's dinner in under a minute.**
 
@@ -38,8 +46,6 @@ Your diet, allergens and favorite cuisines shape every suggestion.
 
 > [!TIP]
 > **Try it in minutes, no keys needed.** `flutter run -t tool/design_preview.dart` opens the full app with sample recipes. See [Get started](#-get-started).
-
-<br clear="right">
 
 ## ✨ Features
 
