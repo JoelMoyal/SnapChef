@@ -13,7 +13,7 @@ class RecoveryCodePage extends StatefulWidget {
 class _RecoveryCodePageState extends State<RecoveryCodePage> {
   final _email = TextEditingController();
   final _code = TextEditingController();
-    // Once the code is sent, the page switches from sending to verifying
+  // Once the code is sent, the page switches from sending to verifying
   bool _sent = false;
   bool _busy = false;
   @override
@@ -27,7 +27,7 @@ class _RecoveryCodePageState extends State<RecoveryCodePage> {
     if (_busy) return;
     // Ignore extra taps while a request is running
     if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(_email.text.trim()) ||
-    // Require a valid email and ask for the code only after it has been sent
+        // Require a valid email and ask for the code only after it has been sent
         (_sent && _code.text.trim().isEmpty)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -105,7 +105,7 @@ class _RecoveryCodePageState extends State<RecoveryCodePage> {
                 onPressed: _busy
                     ? null
                     : () => setState(() {
-                      // Go back to the email step and clear the old code
+                        // Go back to the email step and clear the old code
                         _sent = false;
                         _code.clear();
                       }),
